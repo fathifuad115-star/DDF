@@ -13,7 +13,7 @@ const server = () => {
 };
 const device = async (remote, name) => {
   let n = 0, online = true;
-  const platform = { uuid: () => `${name}${++n}`, now: () => new Date('2026-01-05T10:00:00Z'), online: () => online, randomToken: () => 'tok', sha256: async x => `#${x}` };
+  const platform = { uuid: () => `${name}${++n}`, now: () => new Date('2026-01-05T10:00:00Z'), online: () => online, randomToken: () => 'a'.repeat(64), sha256: async x => `#${x}` };
   const s = { access: 'a', refresh: 'r', exp: Infinity }, session = new Session({}, { get: async () => s, set: async () => {} });
   await session.restore();
   const state = new AppState({ save: async () => {} }), sync = new SyncService(state, session, remote, platform);
