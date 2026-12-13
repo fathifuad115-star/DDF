@@ -118,6 +118,10 @@ test('الواجهة: كل الشاشات تُرسم ولا تسمح بحقن HT
   await a.uc.addCustomer({ name: '<b>x</b>', phone: '1', opening: Money.of(0) });
   await a.uc.record('A1', 'debt', Money.of(5), '<i>', '');
   const d = a.state.data, c = d.customers[0];
-  for (const html of [v.home(d), v.customer(c, d), v.report(d), v.shared({ customer: c, transactions: d.transactions }), v.login('x'), v.shell('', { online: true, pending: 0, last: 0, error: '' })])
+  for (const html of [v.home(d), v.customer(c, d), v.editDialog(c), v.deleteDialog(c), v.voidDialog(d.transactions[0]), v.report(d), v.shared({ customer: c, transactions: d.transactions }), v.login('x'), v.shell('', { online: true, pending: 0, last: 0, error: '' })])
     assert.ok(html.length > 20 && !html.includes('<b>x</b>') && !html.includes('<i>'));
+  assert.match(v.customer(c, d), /data-edit=.*<svg/);
+  assert.match(v.customer(c, d), /data-del=/);
+  assert.match(v.editDialog(c), /data-f="edit"/);
+  assert.match(v.deleteDialog(c), /data-f="delete"/);
 });

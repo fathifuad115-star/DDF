@@ -19,7 +19,7 @@ export function mount({ root, state, session, sync, uc }) {
     else if (!session.active) root.innerHTML = v.login(sync.error);
     else {
       const c = h.startsWith('#c=') && d.customers.find(x => x.id === h.slice(3) && !x.deleted);
-      root.innerHTML = v.shell(c ? v.customer(c, d) : h === '#report' ? v.report(d) : v.home(d), { online: navigator.onLine, pending: d.outbox.length, last: d.last, error: sync.error });
+      root.innerHTML = v.shell(c ? v.customer(c, d) : h === '#report' ? v.report(d) : v.home(d), { online: navigator.onLine, pending: d.outbox.length, last: d.last, error: sync.error, view: h === '#report' ? '#report' : '' });
     }
     if (h !== last) { last = h; root.classList.add('anim'); countUp(root); setTimeout(() => root.classList.remove('anim'), 1200); }
   };
@@ -40,9 +40,15 @@ export function mount({ root, state, session, sync, uc }) {
     if (kind === 'login') { try { await uc.login(x.user, x.password); sync.error = ''; } catch (err) { sync.error = err instanceof RangeError ? err.message : 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور واتصال الإنترنت.'; } }
     if (kind === 'customer') await uc.addCustomer({ name: x.name, phone: x.phone, opening: x.opening ? Money.parse(x.opening) : Money.of(0) });
     if (kind === 'tx') await uc.record(f.dataset.id, e.submitter?.value, Money.parse(x.amount), x.description, x.date);
+    if (kind === 'edit') await uc.editCustomer(state.data.customers.find(c => c.id === f.dataset.id), { name: x.name, phone: x.phone });
+    if (kind === 'delete') { location.hash = ''; await uc.deleteCustomer(state.data.customers.find(c => c.id === f.dataset.id)); }
+    if (kind === 'void') await uc.voidTx(state.data.transactions.find(t => t.id === f.dataset.id), x.reason);
     draw(true);
   }));
   document.addEventListener('click', guard(async e => {
+    const close = e.target.closest('[data-close]');
+    if (close) { close.closest('dialog')?.close(); return; }
+    if (e.target instanceof HTMLDialogElement && e.target.open) { e.target.close(); return; }
     const el = e.target.closest('[data-void],[data-share],[data-revoke-share],[data-retry-share],[data-edit],[data-del],[data-print],[data-out],[data-sync]');
     if (!el) return;
     const d = el.dataset, find = id => state.data.customers.find(c => c.id === id);
@@ -50,11 +56,11 @@ export function mount({ root, state, session, sync, uc }) {
     if ('retryShare' in d) return loadShared();
     if ('sync' in d) return sync.run();
     if ('out' in d) { e.preventDefault(); await uc.logout(); location.hash = ''; return draw(true); }
-    if ('void' in d) { const why = prompt('سبب الإلغاء؟'); if (why) await uc.voidTx(state.data.transactions.find(t => t.id === d.void), why); }
+    if (d.void) { root.insertAdjacentHTML('beforeend', v.voidDialog(state.data.transactions.find(t => t.id === d.void))); root.querySelector('dialog')?.showModal(); return; }
     if (d.share) await share(find(d.share));
     if (d.revokeShare && confirm('إلغاء رابط الكشف؟ لن يتمكن الزبون من فتحه بعد ذلك.')) await uc.revokeShare(find(d.revokeShare));
-    if (d.edit) { const c = find(d.edit), name = prompt('الاسم', c.name); if (name !== null) await uc.editCustomer(c, { name, phone: prompt('الهاتف', c.phone || '') ?? c.phone }); }
-    if (d.del && confirm('حذف الزبون؟')) { location.hash = ''; await uc.deleteCustomer(find(d.del)); }
+    if (d.edit) { root.insertAdjacentHTML('beforeend', v.editDialog(find(d.edit))); root.querySelector('dialog')?.showModal(); return; }
+    if (d.del) { root.insertAdjacentHTML('beforeend', v.deleteDialog(find(d.del))); root.querySelector('dialog')?.showModal(); return; }
     draw(true);
   }));
   document.addEventListener('input', e => e.target.id === 'q' && root.querySelectorAll('[data-q]').forEach(x => (x.hidden = !x.dataset.q.includes(e.target.value.trim()))));
