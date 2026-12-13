@@ -1,5 +1,5 @@
-# دفتري
+# Daftari application
 
-تطبيق ويب تقدمي عربي لإدارة الديون والسدادات، يعمل دون اتصال ويزامن البيانات بين أجهزة الحساب نفسه عبر Supabase.
+Arabic RTL PWA for customer balances, debts, payments, and shareable statements.
 
-للتوثيق الكامل والإعداد والبنية والاختبارات، راجع [README في جذر المستودع](../README.md).
+See the [project README](../README.md) for the architecture, setup, Supabase configuration, deployment, and test guide.

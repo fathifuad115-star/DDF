@@ -1,65 +1,111 @@
-# دفتري | دفتر ديون وسدادات
+<div align="center">
+  <img src="daftari/docs/icon-192.png" width="92" height="92" alt="Daftari app icon">
+  <h1>Daftari</h1>
+  <p><strong>A customer ledger for debts, payments, and account statements.</strong></p>
+  <p>Arabic-first · RTL · Offline-capable · Installable PWA</p>
+  <p>
+    <a href="https://fathifuad115-star.github.io/DDF/">Live app</a> ·
+    <a href="https://github.com/fathifuad115-star/DDF/actions">CI checks</a>
+  </p>
+  <p>
+    <img alt="Checks" src="https://github.com/fathifuad115-star/DDF/actions/workflows/checks.yml/badge.svg">
+    <img alt="Platform" src="https://img.shields.io/badge/platform-PWA-0f766e">
+  </p>
+</div>
 
-تطبيق عربي لإدارة حسابات الزبائن في دكانة أبو فتحي. يعمل كتطبيق ويب تقدمي على الهاتف والحاسوب، ويحفظ التغييرات محليًا ثم يزامنها مع Supabase عند توفر الإنترنت.
+Daftari is a lightweight progressive web app for managing customer balances. It stores changes on the device first, then synchronizes them with Supabase when a connection is available. Install it from a mobile browser to use it like an app.
 
-**التطبيق:** https://fathifuad115-star.github.io/DDF/
-**المصدر:** مجلد [`daftari/`](daftari/)
+## Product overview
 
-## الميزات
+- Track opening balances, debts, payments, and customer details.
+- Keep an auditable transaction history; void entries with a recorded reason instead of deleting them.
+- Continue working offline. Pending changes are saved in IndexedDB and sent in order after reconnection.
+- Sync the same ledger across phones signed in to the same Supabase account.
+- Share a customer statement through a private link. The public statement omits the customer's phone number; links can be revoked.
+- Print a clean A4 statement or save it as a PDF.
+- Install the responsive PWA on Android and iOS.
 
-- تسجيل الديون والسدادات والأرصدة الافتتاحية، مع سجل حركات قابل للإلغاء بسبب موثق.
-- تخزين محلي في IndexedDB وإرسال التغييرات المعلقة بالترتيب عند عودة الاتصال.
-- مزامنة بين الأجهزة التي تستخدم حساب Supabase نفسه.
-- كشف حساب خاص لكل زبون عبر رمز عشوائي قوي؛ يمكن نسخ الرابط أو إلغاؤه.
-- معاينة رابط آمنة للواتساب، وطباعة كشف مرتب بصيغة A4 أو حفظه PDF.
-- بحث، ترتيب أرصدة، تقرير قابل للطباعة، ورابط كشف حساب للزبون.
-- واجهة RTL عربية قابلة للتثبيت على الهاتف.
+## Architecture
 
-## تشغيل المشروع محليًا
+The code follows Clean Architecture: business rules stay independent from browser and network details, while dependencies point inward.
 
-يتطلب Node.js 18 أو أحدث للاختبارات. التطبيق ثابت ولا يحتاج حزم بناء:
+```mermaid
+flowchart LR
+  UI[Presentation<br/>Views and Controller] --> APP[Application<br/>Use Cases and Sync]
+  APP --> DOMAIN[Domain<br/>Money and Ledger]
+  INFRA[Infrastructure<br/>IndexedDB and Supabase] -. implements ports .-> APP
+  MAIN[Composition Root<br/>main.js] --> UI
+  MAIN --> APP
+  MAIN --> INFRA
+```
 
-```sh
+### Data flow
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant App as Daftari PWA
+  participant IDB as IndexedDB
+  participant Queue as Outbox
+  participant DB as Supabase
+  User->>App: Record a debt or payment
+  App->>IDB: Save the updated ledger
+  App->>Queue: Enqueue the change
+  Note over App,Queue: If offline, keep the change pending
+  App->>DB: Push queued rows in order when online
+  DB-->>App: Return current customer and transaction rows
+  App->>IDB: Store the synchronized state
+```
+
+### Project structure
+
+```text
+daftari/
+├── docs/                     PWA served by GitHub Pages
+│   └── src/
+│       ├── domain/           Money values and ledger calculations
+│       ├── application/      Use cases, session, ports, synchronization
+│       ├── infrastructure/   IndexedDB and Supabase gateways
+│       └── presentation/     Accessible views and UI controller
+├── sql/                      Supabase schema and migration
+└── tests/                    Domain, use-case, sync, gateway, and view tests
+```
+
+## Run locally
+
+Requirements: Node.js 18 or newer and a Supabase project.
+
+```bash
 cd daftari
 npm test
 ```
 
-للتشغيل محليًا، شغّل خادم ملفات ثابتة من `daftari/docs` وافتح العنوان المحلي عبر HTTPS أو localhost. لا تفتح `index.html` مباشرة من مدير الملفات، لأن وحدات JavaScript وميزات التخزين تحتاج أصلًا آمنًا.
+To run the PWA, serve `daftari/docs` with a local static web server and open its localhost URL. Do not open `index.html` directly from the file system; browser modules, IndexedDB, and service workers require a secure origin such as `localhost` or HTTPS.
 
-## إعداد Supabase
+## Configure Supabase
 
-1. أنشئ مشروع Supabase.
-2. من SQL Editor شغّل `daftari/sql/schema.sql` ثم `daftari/sql/migration.sql`.
-3. أنشئ مستخدمًا من **Authentication → Users**. سجّل الدخول في التطبيق بعنوان البريد الكامل وكلمة المرور لهذا المستخدم.
-4. تحقق من ملف `daftari/docs/config.js`: يحتوي رابط المشروع ومفتاح `publishable` فقط. لا تضع مفتاح `secret` أو `service_role` في تطبيق المتصفح.
-5. في Authentication عطّل تسجيل المستخدمين الجدد إذا كان التطبيق للاستخدام الخاص.
+1. Create a Supabase project.
+2. In **SQL Editor**, run `sql/schema.sql`, then `sql/migration.sql`.
+3. In **Authentication → Users**, create the owner account. Sign in with that account's full email address and password.
+4. Review `docs/config.js`. It should contain the project URL and a **publishable** key only. Never put a `secret` or `service_role` key in browser code.
+5. Disable public sign-ups in Authentication if the ledger is private.
 
-سياسات RLS في المخطط تقصر بيانات الحساب على المستخدم المسجل. رابط الكشف يعمل كرمز دخول لحامله: يعرض اسم الزبون ورصيده وحركاته دون رقم هاتفه، ولا يحتاج الزبون إلى حساب. خزّن الرابط وشاركه معه على انفراد؛ يمكن إلغاؤه من صفحة الزبون، ويحتاج الإلغاء اتصالًا بالإنترنت ليُبطل الرابط فورًا. الخادم يخزّن بصمة الرمز بدل الرمز الخام، والاستعلام العام يعيد الحقول اللازمة للكشف فقط.
+Row Level Security limits customer and transaction access to the signed-in owner. The customer statement endpoint returns only the statement fields needed by the viewer. A share link is a bearer secret: anyone who receives it can open that customer's statement, so send it privately. Revoking a link requires an internet connection to take effect immediately.
 
-## النشر على GitHub Pages
+## Deploy
 
-المصدر محفوظ في `daftari/docs`. صفحة الجذر `index.html` تحوّل إلى التطبيق. في إعدادات المستودع اختر **Settings → Pages → Deploy from a branch → main / (root)**. بعد النشر افتح الرابط أعلاه.
+GitHub Pages is configured to serve the repository root. The root `index.html` forwards visitors to the PWA in `daftari/docs`.
 
-## البنية
+1. Open **Settings → Pages** in the repository.
+2. Choose **Deploy from a branch**, branch `main`, folder `/(root)`.
+3. Open the [live app](https://fathifuad115-star.github.io/DDF/).
 
-```text
-daftari/
-├── docs/                 واجهة PWA وتطبيق المتصفح
-│   └── src/
-│       ├── domain/       المال والدفتر والحسابات
-│       ├── application/  حالات الاستخدام والجلسة والمزامنة
-│       ├── infrastructure/ IndexedDB وSupabase
-│       └── presentation/ العرض والتحكم
-├── sql/                  مخطط Supabase والترحيلات
-└── tests/                اختبارات المجال والتطبيق والمزامنة والعرض
-```
+On mobile, use the browser's **Install app** or **Add to Home Screen** action to launch Daftari without browser controls.
 
-تتجه الاعتماديات إلى الداخل: المجال مستقل، والتطبيق يعتمد على منافذ، والبنية التحتية تنفذها، و`main.js` يركب التنفيذات. اختبارات المجال والتطبيق تستخدم بدائل ذاكرة بدل الاتصال بالخدمات الحية.
+## Verification
 
-## الاختبارات
+GitHub Actions runs the Node.js test suite on every push and pull request. The suite covers money parsing, balance calculations, transaction voiding, offline queues, ordered synchronization, retry behavior, customer sharing and revocation, Supabase request handling, and HTML escaping.
 
-```sh
-npm test
-```
+## Technology
 
-تغطي الاختبارات حساب المال والأرصدة، إلغاء الحركات وروابط الكشف، الحفظ المحلي، ترتيب المزامنة، الاستعادة بعد فشل الشبكة، تعدد الأجهزة، رسائل بوابة Supabase، وتهريب النصوص في الواجهة.
+Vanilla JavaScript · IndexedDB · Supabase Auth and REST · PostgreSQL Row Level Security · Progressive Web App · GitHub Pages
