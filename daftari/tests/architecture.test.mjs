@@ -55,6 +55,42 @@ test('فشل الشبكة لا يفقد الحركات ولا يكرّرها', a
   await a.sync.run();
   assert.equal(a.state.data.outbox.length, 0); assert.equal(srv.t.customers.size, 1);
 });
+test('المزامنة ترسل الزبون قبل حركته وتحفظ كل إزالة من صندوق الصادر', async () => {
+  const order = [], remote = {
+    push: async (table, row) => { order.push([table, row.id]); },
+    pull: async () => [],
+  }, a = await device(remote, 'Q');
+  await a.uc.addCustomer({ name: 'أ', phone: '', opening: Money.of(0) });
+  await a.uc.record('Q1', 'debt', Money.of(2), '', '');
+  await a.sync.run();
+  assert.deepEqual(order.map(([table]) => table), ['customers', 'transactions']);
+  assert.equal(a.state.data.outbox.length, 0);
+});
+test('الدخول يتطلب البريد الكامل ولا ينشئ جلسة ببريد افتراضي', async () => {
+  const a = await device(server(), 'L');
+  await assert.rejects(a.uc.login('Admin', 'x'), /البريد الإلكتروني الكامل/);
+});
+test('حالة التطبيق تحفظ التغييرات عبر المنفذ قبل إشعار الواجهة', async () => {
+  let persisted = null, notified = false;
+  const state = new AppState({ save: async value => { persisted = structuredClone(value); } });
+  state.subscribe(() => { notified = true; });
+  await state.commit(d => d.customers.push({ id: 'c1', name: 'محفوظ' }));
+  assert.equal(persisted.customers[0].name, 'محفوظ');
+  assert.equal(notified, true);
+});
+test('Supabase Gateway يرسل مفتاح publishable وبيانات الدخول ويعرض رسالة الخطأ', async () => {
+  const { SupabaseGateway } = await import('../docs/src/infrastructure/supabase.js');
+  const calls = [], gateway = new SupabaseGateway({ url: 'https://example.supabase.co', key: 'sb_publishable_test' }, async (url, init) => {
+    calls.push({ url, init });
+    return { ok: true, text: async () => JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_in: 3600 }) };
+  });
+  const session = await gateway.login('owner@example.com', 'secret');
+  assert.equal(session.access, 'a');
+  assert.equal(calls[0].init.headers.apikey, 'sb_publishable_test');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { email: 'owner@example.com', password: 'secret' });
+  const bad = new SupabaseGateway({ url: 'https://example.supabase.co', key: 'k' }, async () => ({ ok: false, status: 401, text: async () => '{"msg":"Invalid login credentials"}' }));
+  await assert.rejects(bad.login('owner@example.com', 'bad'), e => e.status === 401 && e.message === 'Invalid login credentials');
+});
 test('الواجهة: كل الشاشات تُرسم ولا تسمح بحقن HTML', async () => {
   const v = await import('../docs/src/presentation/views.js'), a = await device(server(), 'A'); a.offline();
   await a.uc.addCustomer({ name: '<b>x</b>', phone: '1', opening: Money.of(0) });

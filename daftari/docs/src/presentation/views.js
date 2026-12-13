@@ -42,7 +42,7 @@ export const shared = data => data === undefined ? '<p class="card">جارٍ ا�
   <ul class="list">${rows(data.customer, data.transactions)}</ul><button class="btn noprint" data-print>🖨️ طباعة</button>` : '<p class="card">الرابط غير صالح أو لا يوجد اتصال.</p>';
 
 export const login = err => `<section class="hero"><img class="logo" src="icon-192.png" alt="شعار المحل"><h1>دفتري</h1><p class="muted">${SHOP}</p>
-  <form data-f="login"><input name="user" value="Admin" autocomplete="username" aria-label="اسم المستخدم"><input name="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" required><button class="btn red">دخول</button></form><p class="red">${esc(err)}</p></section>`;
+  <form data-f="login"><label class="sr-only" for="login-email">البريد الإلكتروني</label><input id="login-email" name="user" type="email" placeholder="البريد الإلكتروني" autocomplete="username" inputmode="email" required><input name="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" required><button class="btn red">دخول</button></form><p class="red" role="alert">${esc(err)}</p><small class="muted">استخدم البريد وكلمة المرور اللذين أُنشئ بهما حساب Supabase.</small></section>`;
 
 export const shell = (body, { online, pending, last, error }) => `<header class="status noprint"><span class="chip ${online ? 'mint' : 'red'}">${online ? '● متصل' : '● بدون إنترنت'}</span>
   <span class="muted">${pending ? `⏳ ${pending} بانتظار المزامنة` : last ? `✅ ${new Date(last).toLocaleTimeString('ar-PS-u-nu-latn', { hour: '2-digit', minute: '2-digit' })}` : ''}</span><button class="ghost" data-sync aria-label="مزامنة">🔄</button></header>

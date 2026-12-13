@@ -39,7 +39,9 @@ export function createUseCases({ state, session, sync, remote, cache, platform: 
       return tk;
     },
     async login(user, password) {
-      await session.start(user.includes('@') ? user.trim() : `${user.trim().toLowerCase()}@daftari.local`, password);
+      const email = user.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RangeError('أدخل البريد الإلكتروني الكامل الذي سجلته في Supabase');
+      await session.start(email, password);
       sync.run();
     },
     async logout() {

@@ -30,3 +30,4 @@ table{width:100%;border-collapse:collapse}td,th{padding:8px;text-align:right;bor
 .anim .hero,.anim .list>li{animation:rise .5s both;animation-delay:calc(var(--i,0)*45ms)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{@page{size:A4;margin:14mm;@bottom-center{content:counter(page)}}body{background:#fff;color:#000}.noprint,nav,button,input,details{display:none!important}.card,.hero,.tx{background:#fff;color:#000;box-shadow:none;border-color:#ccc}.muted{color:#555}th{background:#eee!important}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

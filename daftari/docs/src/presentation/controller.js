@@ -35,7 +35,7 @@ export function mount({ root, state, session, sync, uc }) {
   document.addEventListener('submit', guard(async e => {
     e.preventDefault();
     const f = e.target, x = Object.fromEntries(new FormData(f)), kind = f.dataset.f;
-    if (kind === 'login') { try { await uc.login(x.user, x.password); sync.error = ''; } catch { sync.error = 'بيانات الدخول غير صحيحة أو لا يوجد اتصال'; } }
+    if (kind === 'login') { try { await uc.login(x.user, x.password); sync.error = ''; } catch (err) { sync.error = err instanceof RangeError ? err.message : 'تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور واتصال الإنترنت.'; } }
     if (kind === 'customer') await uc.addCustomer({ name: x.name, phone: x.phone, opening: x.opening ? Money.parse(x.opening) : Money.of(0) });
     if (kind === 'tx') await uc.record(f.dataset.id, e.submitter?.value, Money.parse(x.amount), x.description, x.date);
     draw(true);
