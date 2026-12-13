@@ -70,6 +70,28 @@ test('الدخول يتطلب البريد الكامل ولا ينشئ جلسة
   const a = await device(server(), 'L');
   await assert.rejects(a.uc.login('Admin', 'x'), /البريد الإلكتروني الكامل/);
 });
+test('رابط الكشف يستخدم رمزًا عشوائيًا ويمكن إلغاؤه دون حذف حساب الزبون', async () => {
+  const srv = server(), a = await device(srv, 'S');
+  await a.uc.addCustomer({ name: 'زبون', phone: '', opening: Money.of(4) });
+  const c = a.state.data.customers[0], token = await a.uc.shareLink(c);
+  assert.match(token, /^[a-f0-9]{64}$/);
+  assert.equal(a.state.data.customers[0].token_hash, `#${token}`);
+  assert.equal(srv.t.customers.get(c.id).token_hash, `#${token}`);
+  await a.uc.revokeShare(a.state.data.customers[0]);
+  assert.equal(a.state.data.customers[0].share_token, null);
+  assert.equal(a.state.data.customers[0].token_hash, null);
+  assert.equal(a.state.data.customers[0].deleted, false);
+  assert.equal(srv.t.customers.get(c.id).token_hash, null);
+});
+test('الكشف العام لا يستخدم cache محليًا ويمنع الرموز غير الصالحة', async () => {
+  let calls = 0;
+  const a = await device({ ...server(), statement: async token => { calls++; return { customer: { name: 'س' }, transactions: [] }; } }, 'P');
+  assert.equal(await a.uc.publicStatement('short'), null);
+  assert.equal(calls, 0);
+  const data = await a.uc.publicStatement('a'.repeat(64));
+  assert.equal(data.customer.name, 'س');
+  assert.equal(calls, 1);
+});
 test('حالة التطبيق تحفظ التغييرات عبر المنفذ قبل إشعار الواجهة', async () => {
   let persisted = null, notified = false;
   const state = new AppState({ save: async value => { persisted = structuredClone(value); } });

@@ -1,4 +1,4 @@
-const V = 'daftar-v3';
+const V = 'daftar-v4';
 const FILES = ['./', 'config.js', 'cover.webp', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest', 'src/application/ports.js', 'src/application/sync.js', 'src/application/useCases.js', 'src/domain/ledger.js', 'src/domain/money.js', 'src/infrastructure/browser.js', 'src/infrastructure/supabase.js', 'src/main.js', 'src/presentation/controller.js', 'src/presentation/views.js', 'styles.css'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => clients.claim())));

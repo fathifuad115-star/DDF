@@ -14,12 +14,23 @@ export class Session {
 
 /** المزامنة: Outbox يُرسل بالترتيب (upsert idempotent بالـ uuid) ثم تُسحب آخر نسخة وتُدمج محليًا */
 export class SyncService {
-  #busy = false;
+  #running = null;
   error = '';
   constructor(state, session, remote, platform) { Object.assign(this, { state, session, remote, platform }); }
   async run() {
-    if (!this.session.active || this.#busy || !this.platform.online()) return;
-    this.#busy = true;
+    if (!this.session.active || !this.platform.online()) return;
+    if (this.#running) {
+      await this.#running;
+      if (this.session.active && this.state.data.outbox.length && !this.error && this.platform.online()) return this.run();
+      return;
+    }
+    const work = this.#execute(); this.#running = work;
+    try {
+      await work;
+    } finally { if (this.#running === work) this.#running = null; }
+    if (this.session.active && this.state.data.outbox.length && !this.error && this.platform.online()) return this.run();
+  }
+  async #execute() {
     try {
       const token = await this.session.token(), d = this.state.data;
       while (d.outbox.length) {
@@ -37,7 +48,6 @@ export class SyncService {
       this.error = String(e.message).slice(0, 200);
       if (e.status === 401) this.session.expire();
       if (/refresh_token|invalid_grant/.test(e.message)) { await this.session.end(); this.error = 'انتهت الجلسة، سجّل الدخول من جديد (بياناتك المحفوظة لن تضيع)'; }
-    } finally { this.#busy = false; this.state.notify(); }
-    if (this.session.active && this.state.data.outbox.length && !this.error) return this.run();
+    } finally { this.state.notify(); }
   }
 }

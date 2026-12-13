@@ -33,10 +33,22 @@ export function createUseCases({ state, session, sync, remote, cache, platform: 
       return enqueue('transactions', { id: t.id, customer_id: t.customer_id, type: t.type, amount: t.amount, voided: true, void_reason: reason.trim() });
     },
     async shareLink(c) {
+      if (!p.online()) throw new Error('إنشاء رابط الكشف يحتاج اتصالًا بالإنترنت');
       if (c.share_token) return c.share_token;
       const tk = p.randomToken();
       await enqueue('customers', { id: c.id, name: c.name, share_token: tk, token_hash: await p.sha256(tk) });
+      await sync.run();
+      if (sync.error || state.data.outbox.some(x => x.table === 'customers' && x.row.id === c.id && x.row.token_hash))
+        throw new Error('تعذر تفعيل رابط الكشف الآن. أعد المحاولة قبل مشاركته.');
       return tk;
+    },
+    async revokeShare(c) {
+      if (!c.share_token) return Promise.resolve();
+      if (!p.online()) throw new Error('إلغاء الرابط يحتاج اتصالًا بالإنترنت حتى يتوقف فورًا');
+      await enqueue('customers', { id: c.id, name: c.name, share_token: null, token_hash: null });
+      await sync.run();
+      if (sync.error || state.data.outbox.some(x => x.table === 'customers' && x.row.id === c.id && x.row.token_hash === null))
+        throw new Error('تعذر إلغاء الرابط الآن. تحقق من الاتصال ثم أعد المحاولة.');
     },
     async login(user, password) {
       const email = user.trim().toLowerCase();
@@ -50,7 +62,8 @@ export function createUseCases({ state, session, sync, remote, cache, platform: 
       await state.commit(d => Object.assign(d, { customers: [], transactions: [], outbox: [], synced: false, last: 0 }));
     },
     async publicStatement(token) {
-      try { const s = await remote.statement(token); await cache.set(`s:${token}`, s); return s; } catch { return cache.get(`s:${token}`); }
+      if (!/^[a-f0-9]{64}$/i.test(token || '')) return null;
+      try { return await remote.statement(token); } catch { return null; }
     },
   };
 }

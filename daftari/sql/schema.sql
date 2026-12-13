@@ -54,4 +54,5 @@ language sql stable security definer set search_path = '' as $$
   from public.customers c
   where c.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') and not c.deleted
 $$;
+revoke all on function public.statement(text) from public;
 grant execute on function public.statement(text) to anon, authenticated;

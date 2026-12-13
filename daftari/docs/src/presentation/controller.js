@@ -24,12 +24,14 @@ export function mount({ root, state, session, sync, uc }) {
     if (h !== last) { last = h; root.classList.add('anim'); countUp(root); setTimeout(() => root.classList.remove('anim'), 1200); }
   };
   const guard = fn => async e => { try { await fn(e); } catch (err) { alert(err.message); } };
-  const loadShared = async () => { shared = (await uc.publicStatement(hash().slice(3))) ?? null; draw(true); };
+  const loadShared = async () => { const route = hash(), token = route.slice(3); shared = undefined; draw(true); shared = await uc.publicStatement(token); if (route === hash()) draw(true); };
   const tick = () => (isShare() ? loadShared() : sync.run());
   const share = async c => {
     if (!navigator.onLine) throw new Error('مشاركة الرابط تحتاج إنترنت');
-    const text = `كشف حسابك في دكانة أبو فتحي: ${location.origin}${location.pathname}#s=${await uc.shareLink(c)}`;
-    navigator.share ? navigator.share({ text }).catch(() => {}) : (location.href = 'https://wa.me/?text=' + encodeURIComponent(text));
+    const link = `${location.origin}${location.pathname}#s=${await uc.shareLink(c)}`;
+    if (navigator.share) await navigator.share({ title: 'كشف حسابك', text: `كشف حسابك في دكانة أبو فتحي`, url: link }).catch(() => {});
+    else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(link); alert('تم نسخ رابط الكشف. أرسله للزبون بشكل خاص.'); }
+    else { prompt('انسخ رابط الكشف وأرسله للزبون بشكل خاص:', link); }
   };
 
   document.addEventListener('submit', guard(async e => {
@@ -41,14 +43,16 @@ export function mount({ root, state, session, sync, uc }) {
     draw(true);
   }));
   document.addEventListener('click', guard(async e => {
-    const el = e.target.closest('[data-void],[data-share],[data-edit],[data-del],[data-print],[data-out],[data-sync]');
+    const el = e.target.closest('[data-void],[data-share],[data-revoke-share],[data-retry-share],[data-edit],[data-del],[data-print],[data-out],[data-sync]');
     if (!el) return;
     const d = el.dataset, find = id => state.data.customers.find(c => c.id === id);
     if ('print' in d) return print();
+    if ('retryShare' in d) return loadShared();
     if ('sync' in d) return sync.run();
     if ('out' in d) { e.preventDefault(); await uc.logout(); location.hash = ''; return draw(true); }
     if ('void' in d) { const why = prompt('سبب الإلغاء؟'); if (why) await uc.voidTx(state.data.transactions.find(t => t.id === d.void), why); }
     if (d.share) await share(find(d.share));
+    if (d.revokeShare && confirm('إلغاء رابط الكشف؟ لن يتمكن الزبون من فتحه بعد ذلك.')) await uc.revokeShare(find(d.revokeShare));
     if (d.edit) { const c = find(d.edit), name = prompt('الاسم', c.name); if (name !== null) await uc.editCustomer(c, { name, phone: prompt('الهاتف', c.phone || '') ?? c.phone }); }
     if (d.del && confirm('حذف الزبون؟')) { location.hash = ''; await uc.deleteCustomer(find(d.del)); }
     draw(true);
