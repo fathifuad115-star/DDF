@@ -107,6 +107,7 @@ final class LedgerUseCases {
     required String customerId,
     required Money amount,
     String description = '',
+    DateTime? occurredAt,
   }) async {
     if (amount.minorUnits <= 0) throw const FormatException('Debt must be positive.');
     final row = {
@@ -116,13 +117,120 @@ final class LedgerUseCases {
       'type': 'debt',
       'amount': amount.value,
       'description': description.trim(),
-      'occurred_at': DateTime.now().toUtc().toIso8601String(),
+      'occurred_at': (occurredAt ?? DateTime.now()).toUtc().toIso8601String(),
       'voided': false,
     };
     await repository.commit(
       owner: owner,
       rows: [(entity: 'transactions', row: row)],
       operation: (operation: 'upsert_transaction', payload: row),
+    );
+  }
+
+  /// Records a debt with optional item lines as one atomic ledger transaction.
+  /// [additionalAmount] covers any amount not represented by inventory items.
+  Future<void> recordDebtWithItems({
+    required String owner,
+    required String customerId,
+    required Money additionalAmount,
+    required List<({Map<String, dynamic> product, num quantity})> lines,
+    String description = '',
+    DateTime? occurredAt,
+  }) async {
+    if (additionalAmount.isNegative) {
+      throw const FormatException('Amount cannot be negative.');
+    }
+    if (lines.isEmpty) {
+      return recordDebt(
+        owner: owner,
+        customerId: customerId,
+        amount: additionalAmount,
+        description: description,
+        occurredAt: occurredAt,
+      );
+    }
+    for (final line in lines) {
+      if (line.quantity <= 0 ||
+          line.quantity > ((line.product['qty_on_hand'] as num?) ?? 0)) {
+        throw FormatException('Insufficient stock for ${line.product['name']}.');
+      }
+    }
+    final transactionId = _uuid.v4();
+    final at = (occurredAt ?? DateTime.now()).toUtc().toIso8601String();
+    final itemTotal = saleTotal([
+      for (final line in lines)
+        (
+          price: Money.fromDecimal(line.product['sale_price'] as num),
+          quantity: line.quantity,
+        ),
+    ]);
+    final total = itemTotal + additionalAmount;
+    if (total.minorUnits <= 0) {
+      throw const FormatException('Enter an amount or select at least one item.');
+    }
+    final descriptionText = description.trim().isEmpty
+        ? (additionalAmount.minorUnits > 0 ? 'Debt and items' : 'Product sale')
+        : description.trim();
+    final transaction = {
+      'id': transactionId,
+      'owner': owner,
+      'customer_id': customerId,
+      'type': 'debt',
+      'amount': total.value,
+      'description': descriptionText,
+      'occurred_at': at,
+      'voided': false,
+    };
+    final localRows = <({String entity, Map<String, dynamic> row})>[
+      (entity: 'transactions', row: transaction),
+    ];
+    final remoteLines = <Map<String, dynamic>>[];
+    for (final line in lines) {
+      final product = line.product;
+      final quantity = line.quantity;
+      localRows.add((entity: 'sale_items', row: {
+        'id': _uuid.v4(),
+        'owner': owner,
+        'transaction_id': transactionId,
+        'product_id': product['id'],
+        'product_name': product['name'],
+        'quantity': quantity,
+        'unit_price': product['sale_price'],
+        'unit_cost': product['cost_price'],
+        'created_at': at,
+      }));
+      localRows.add((entity: 'inventory_movements', row: {
+        'id': _uuid.v4(),
+        'owner': owner,
+        'product_id': product['id'],
+        'movement_type': 'sale',
+        'quantity': quantity,
+        'unit_cost': product['cost_price'],
+        'note': descriptionText,
+        'source_transaction_id': transactionId,
+        'occurred_at': at,
+        'created_at': at,
+      }));
+      localRows.add((entity: 'products', row: {
+        ...product,
+        'qty_on_hand': (product['qty_on_hand'] as num) - quantity,
+      }));
+      remoteLines.add({'product_id': product['id'], 'quantity': quantity});
+    }
+    await repository.commit(
+      owner: owner,
+      rows: localRows,
+      operation: (
+        operation: 'create_customer_debt',
+        payload: {
+          'p_transaction_id': transactionId,
+          'p_customer_id': customerId,
+          'p_items': remoteLines,
+          'p_additional_amount': additionalAmount.value,
+          'p_description': descriptionText,
+          'p_occurred_at': at,
+        },
+      ),
     );
   }
 

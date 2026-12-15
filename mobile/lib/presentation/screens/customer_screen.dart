@@ -170,31 +170,146 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
   Future<void> _debt() async {
     final amount = TextEditingController();
     final note = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('تسجيل دين'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: amount, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ')),
-        const SizedBox(height: 10),
-        TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة (اختيارية)')),
-        const SizedBox(height: 8),
-        const Text('يمكنك إضافة الأصناف التي أخذها الزبون من زر «إضافة أصناف»؛ تُحسب أسعارها وتُخصم كمياتها من المخزون.'),
-      ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حفظ الدين'))],
-    ));
+    var selectedDate = DateTime.now();
+    var selectedItems = <({Map<String, dynamic> product, num quantity})>[];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final hasItems = selectedItems.isNotEmpty;
+          final itemTotal = saleTotal([
+            for (final line in selectedItems)
+              (
+                price: Money.fromDecimal(line.product['sale_price'] as num),
+                quantity: line.quantity,
+              ),
+          ]);
+          var enteredAmount = const Money.zero();
+          if (amount.text.trim().isNotEmpty) {
+            try {
+              enteredAmount = Money.parse(amount.text);
+            } on FormatException {
+              // Keep the preview at zero until the entered amount is valid.
+            }
+          }
+          return AlertDialog(
+            title: const Text('تسجيل دين'),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      controller: amount,
+                      autofocus: true,
+                      onChanged: (_) => setDialogState(() {}),
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: InputDecoration(
+                        labelText: hasItems ? 'مبلغ إضافي (اختياري)' : 'المبلغ',
+                        helperText: hasItems ? 'أي مبلغ خارج قيمة الأصناف' : null,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: note,
+                      decoration: const InputDecoration(labelText: 'ملاحظة (اختيارية)'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final picked = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2000),
+                          lastDate: DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (picked != null) {
+                          setDialogState(() => selectedDate = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                                selectedDate.hour,
+                                selectedDate.minute,
+                              ));
+                        }
+                      },
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text('التاريخ: ${_dateOnly(selectedDate)}'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final lines = await _chooseItems();
+                        if (lines != null) setDialogState(() => selectedItems = lines);
+                      },
+                      icon: const Icon(Icons.add_shopping_cart_rounded),
+                      label: Text(hasItems ? 'تعديل الأصناف' : 'إضافة أصناف (اختياري)'),
+                    ),
+                    if (hasItems) ...[
+                      const SizedBox(height: 6),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${selectedItems.length} صنف · قيمة الأصناف ${itemTotal.format()}'),
+                              for (final line in selectedItems)
+                                Text('${line.product['name']} × ${line.quantity}'),
+                              const Divider(),
+                              Text(
+                                'إجمالي الدين: ${(itemTotal + enteredAmount).format()}',
+                                style: const TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                              if (selectedItems.any((line) => line.quantity > ((line.product['qty_on_hand'] as num?) ?? 0)))
+                                const Text('تغير المخزون؛ راجع الكميات قبل الحفظ.', style: TextStyle(color: Colors.red)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+              FilledButton(
+                onPressed: amount.text.trim().isEmpty && selectedItems.isEmpty
+                    ? null
+                    : () => Navigator.pop(context, true),
+                child: const Text('حفظ الدين'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
     if (ok != true || !mounted) return;
     try {
-      await widget.controller.useCases.recordDebt(owner: widget.controller.owner, customerId: widget.customerId, amount: Money.parse(amount.text), description: note.text);
+      final enteredAmount = amount.text.trim().isEmpty ? const Money.zero() : Money.parse(amount.text);
+      if (selectedItems.isEmpty) {
+        await widget.controller.useCases.recordDebt(
+          owner: widget.controller.owner,
+          customerId: widget.customerId,
+          amount: enteredAmount,
+          description: note.text,
+          occurredAt: selectedDate,
+        );
+      } else {
+        await widget.controller.useCases.recordDebtWithItems(
+          owner: widget.controller.owner,
+          customerId: widget.customerId,
+          additionalAmount: enteredAmount,
+          lines: selectedItems,
+          description: note.text,
+          occurredAt: selectedDate,
+        );
+      }
       await widget.controller.reload();
       if (mounted) setState(() {});
-      final hasStock = widget.controller.products.any((p) => p['active'] != false && ((p['qty_on_hand'] as num?) ?? 0) > 0);
-      if (hasStock && mounted) {
-        final addItems = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-          title: const Text('إضافة أصناف؟'),
-          content: const Text('هل تريد تسجيل الأصناف التي أخذها الزبون؟ تُحسب أسعارها تلقائيًا وتُخصم كمياتها من المخزون.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لاحقًا')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('اختيار الأصناف'))],
-        ));
-        if (addItems == true && mounted) await _sale();
-      }
     } catch (error) { if (mounted) _showError(context, error); }
   }
 
@@ -204,7 +319,7 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     try {
       final link = await widget.controller.useCases.customerShareLink(owner: widget.controller.owner, customer: row);
       final balance = widget.controller.balanceFor(row);
-      final message = 'مرحبًا ${row['name']}، يوجد على حسابك رصيد ${balance.format()}. يمكنك مراجعة كشف الحساب من الرابط: $link';
+      final message = 'السلام عليكم ${row['name']}، يوجد عليكم حساب بقيمة ${balance.format()}. يمكنكم مراجعة كشف الحساب من الرابط: $link';
       if (!mounted) return;
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
         title: const Text('مراجعة رسالة SMS'),
@@ -218,9 +333,9 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     } catch (error) { if (mounted) _showError(context, error); }
   }
 
-  Future<void> _sale() async {
+  Future<List<({Map<String, dynamic> product, num quantity})>?> _chooseItems() async {
     final available = widget.controller.products.where((p) => p['active'] != false && (p['qty_on_hand'] as num? ?? 0) > 0).toList();
-    if (available.isEmpty) { _showError(context, 'لا يوجد مخزون متاح للبيع.'); return; }
+    if (available.isEmpty) { _showError(context, 'لا يوجد مخزون متاح للبيع.'); return null; }
     final cart = <String, int>{};
     final lines = await showModalBottomSheet<List<({Map<String, dynamic> product, num quantity})>>(
       context: context,
@@ -251,11 +366,16 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
                 trailing: SizedBox(width: 112, child: Row(children: [IconButton(onPressed: quantity == 0 ? null : () => setSheetState(() => quantity == 1 ? cart.remove(id) : cart[id] = quantity - 1), icon: const Icon(Icons.remove_circle_outline)), Text('$quantity', style: const TextStyle(fontWeight: FontWeight.bold)), IconButton(onPressed: quantity >= (product['qty_on_hand'] as num) ? null : () => setSheetState(() => cart[id] = quantity + 1), icon: const Icon(Icons.add_circle_outline))])),
               ));
             })),
-            SizedBox(width: double.infinity, height: 50, child: FilledButton.icon(onPressed: cart.isEmpty ? null : () => Navigator.pop(context, [for (final p in available) if ((cart[p['id']] ?? 0) > 0) (product: p, quantity: cart[p['id']!]!)]), icon: const Icon(Icons.add_shopping_cart_rounded), label: Text('تسجيل البيع · ${total().format()}'))),
+            SizedBox(width: double.infinity, height: 50, child: FilledButton.icon(onPressed: cart.isEmpty ? null : () => Navigator.pop(context, [for (final p in available) if ((cart[p['id']] ?? 0) > 0) (product: p, quantity: cart[p['id']!]!)]), icon: const Icon(Icons.add_shopping_cart_rounded), label: Text('تأكيد الأصناف · ${total().format()}'))),
           ])),
         ));
       }),
     );
+    return lines;
+  }
+
+  Future<void> _sale() async {
+    final lines = await _chooseItems();
     if (lines == null || !mounted) return;
     try {
       await widget.controller.useCases.sellToCustomer(owner: widget.controller.owner, customerId: widget.customerId, lines: lines);
@@ -420,6 +540,9 @@ String _date(String? raw) {
   if (date == null) return '';
   return '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}  ${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
 }
+
+String _dateOnly(DateTime date) =>
+    '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
 
 void _showError(BuildContext context, Object error) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', ''))));

@@ -8,6 +8,7 @@ on:
       - 'mobile/**'
       - 'daftari/sql/migration_mobile_inventory.sql'
       - 'daftari/sql/migration_finance_updates.sql'
+      - 'daftari/sql/migration_customer_debt_form.sql'
       - '.github/workflows/mobile.yml'
   workflow_dispatch:
 

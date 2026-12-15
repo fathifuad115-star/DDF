@@ -34,6 +34,9 @@ final class SupabaseGateway {
       case 'create_customer_sale':
         await client.rpc('create_customer_sale', params: payload);
         return;
+      case 'create_customer_debt':
+        await client.rpc('create_customer_debt', params: payload);
+        return;
       default:
         throw StateError('Unsupported queued operation: $operation');
     }

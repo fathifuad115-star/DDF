@@ -75,6 +75,34 @@ void main() {
     expect(repository.operations.single.operation, 'create_customer_sale');
   });
 
+  test('itemized debt combines optional amount, date, note and stock atomically', () async {
+    final product = {
+      'id': 'product-1',
+      'name': 'Rice',
+      'qty_on_hand': 8,
+      'sale_price': 2.50,
+      'cost_price': 1.25,
+    };
+    final occurredAt = DateTime(2026, 12, 14, 9);
+
+    await useCases.recordDebtWithItems(
+      owner: 'owner-1',
+      customerId: 'customer-1',
+      additionalAmount: Money.parse('3'),
+      lines: [(product: product, quantity: 2)],
+      description: 'Groceries',
+      occurredAt: occurredAt,
+    );
+
+    final transaction = (await repository.list('owner-1', 'transactions')).single;
+    expect(transaction['amount'], 8.0);
+    expect(transaction['description'], 'Groceries');
+    expect(transaction['occurred_at'], occurredAt.toUtc().toIso8601String());
+    expect((await repository.list('owner-1', 'products')).single['qty_on_hand'], 6);
+    expect((await repository.list('owner-1', 'sale_items')).single['quantity'], 2);
+    expect(repository.operations.single.operation, 'create_customer_debt');
+  });
+
   test('sale exceeding locally available stock fails without writing', () async {
     await expectLater(
       useCases.sellToCustomer(
