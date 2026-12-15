@@ -1,0 +1,6 @@
+flutter_launcher_icons:
+  image_path: ../daftari/docs/icon-512.png
+  windows:
+    generate: true
+    image_path: ../daftari/docs/icon-512.png
+    icon_size: 256

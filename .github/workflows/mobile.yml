@@ -41,7 +41,7 @@ jobs:
         run: flutter pub get
       - name: Generate Android launcher icons
         working-directory: mobile
-        run: dart run flutter_launcher_icons
+        run: dart run flutter_launcher_icons -f launcher-icons.android.yaml
       - name: Format and analyze
         working-directory: mobile
         run: |
@@ -93,7 +93,7 @@ jobs:
         run: flutter pub get
       - name: Generate Windows launcher icon
         working-directory: mobile
-        run: dart run flutter_launcher_icons
+        run: dart run flutter_launcher_icons -f launcher-icons.windows.yaml
       - name: Format and analyze
         working-directory: mobile
         run: |
