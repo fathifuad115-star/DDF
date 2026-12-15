@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../application/app_controller.dart';
-import '../../domain/entities/money.dart';
 
 final class SettingsScreen extends StatefulWidget {
   const SettingsScreen({required this.controller, super.key});
@@ -14,7 +14,6 @@ final class SettingsScreen extends StatefulWidget {
 
 final class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _storeName;
-  late final TextEditingController _openingCash;
   late int _color;
   bool _saving = false;
   String? _background;
@@ -26,13 +25,12 @@ final class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     final settings = widget.controller.settings;
     _storeName = TextEditingController(text: settings['store_name'] as String? ?? 'دكانة أبو فتحي');
-    _openingCash = TextEditingController(text: '${settings['opening_cash'] ?? 0}');
     _background = settings['background_url'] as String?;
     _color = widget.controller.brandColorValue;
   }
 
   @override
-  void dispose() { _storeName.dispose(); _openingCash.dispose(); super.dispose(); }
+  void dispose() { _storeName.dispose(); super.dispose(); }
 
   Future<void> _chooseBackground() async {
     final image = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1800, imageQuality: 82);
@@ -52,7 +50,6 @@ final class _SettingsScreenState extends State<SettingsScreen> {
       await widget.controller.useCases.saveSettings(
         owner: widget.controller.owner,
         storeName: _storeName.text,
-        openingCash: Money.parse(_openingCash.text.isEmpty ? '0' : _openingCash.text),
         backgroundUrl: _background,
         brandColor: _color,
       );
@@ -61,6 +58,13 @@ final class _SettingsScreenState extends State<SettingsScreen> {
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', ''))));
     } finally { if (mounted) setState(() => _saving = false); }
+  }
+
+  Future<void> _updates() async {
+    final uri = Uri.parse('https://github.com/fathifuad115-star/DDF/releases/latest');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication) && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر فتح صفحة الإصدارات.')));
+    }
   }
 
   @override
@@ -72,7 +76,7 @@ final class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 12),
           TextField(controller: _storeName, decoration: const InputDecoration(labelText: 'اسم المحل')),
           const SizedBox(height: 10),
-          TextField(controller: _openingCash, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'رأس المال النقدي عند البداية', helperText: 'إدخال هذا الرقم مرة واحدة يبني ملخص السيولة.' )),
+          const Text('السيولة ورأس المال يُحسبان من السدادات والتحويلات والمشتريات والمصاريف المسجلة. لا يوجد رصيد افتتاحي يُضاف تلقائيًا.'),
         ]))),
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('شكل التطبيق', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
@@ -84,6 +88,7 @@ final class _SettingsScreenState extends State<SettingsScreen> {
           OutlinedButton.icon(onPressed: _saving ? null : _chooseBackground, icon: const Icon(Icons.wallpaper_outlined), label: Text(_background == null ? 'اختيار صورة خلفية' : 'تغيير صورة الخلفية')),
         ]))),
         Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.cloud_done_outlined)), title: const Text('الحساب والمزامنة'), subtitle: Text(Supabase.instance.client.auth.currentUser?.email ?? ''), trailing: IconButton(onPressed: widget.controller.synchronize, icon: const Icon(Icons.sync_rounded), tooltip: 'مزامنة الآن'))),
+        Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.system_update_alt_rounded)), title: const Text('تحديث التطبيق'), subtitle: const Text('فتح صفحة الإصدارات الجديدة.'), trailing: IconButton(onPressed: _updates, icon: const Icon(Icons.open_in_new_rounded), tooltip: 'فحص التحديثات'))),
         if (widget.controller.pending > 0) Card(child: ListTile(leading: const Icon(Icons.cloud_upload_outlined), title: Text('${widget.controller.pending} تغيير بانتظار المزامنة'), subtitle: const Text('بياناتك محفوظة محليًا على هذا الجهاز.'))),
         const SizedBox(height: 8),
         SizedBox(height: 52, child: FilledButton.icon(onPressed: _saving ? null : _save, icon: _saving ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined), label: const Text('حفظ الإعدادات'))),

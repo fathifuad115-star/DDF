@@ -102,6 +102,72 @@ final class LedgerUseCases {
     );
   }
 
+  Future<void> recordDebt({
+    required String owner,
+    required String customerId,
+    required Money amount,
+    String description = '',
+  }) async {
+    if (amount.minorUnits <= 0) throw const FormatException('Debt must be positive.');
+    final row = {
+      'id': _uuid.v4(),
+      'owner': owner,
+      'customer_id': customerId,
+      'type': 'debt',
+      'amount': amount.value,
+      'description': description.trim(),
+      'occurred_at': DateTime.now().toUtc().toIso8601String(),
+      'voided': false,
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'transactions', row: row)],
+      operation: (operation: 'upsert_transaction', payload: row),
+    );
+  }
+
+  Future<void> recordTransfer({
+    required String owner,
+    required String sender,
+    String phone = '',
+    required Money amount,
+    String note = '',
+  }) async {
+    if (sender.trim().isEmpty || amount.minorUnits <= 0) {
+      throw const FormatException('Enter the sender name and a positive amount.');
+    }
+    final row = {
+      'id': _uuid.v4(),
+      'owner': owner,
+      'sender_name': sender.trim(),
+      'sender_phone': phone.trim(),
+      'amount': amount.value,
+      'note': note.trim(),
+      'occurred_at': DateTime.now().toUtc().toIso8601String(),
+      'voided': false,
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'transfers', row: row)],
+      operation: (operation: 'upsert_transfer', payload: row),
+    );
+  }
+
+  Future<void> voidTransfer({
+    required String owner,
+    required Map<String, dynamic> transfer,
+    required String reason,
+  }) async {
+    if (reason.trim().isEmpty) throw const FormatException('Add a reason before cancelling this transfer.');
+    if (transfer['voided'] == true) return;
+    final updated = {...transfer, 'voided': true, 'void_reason': reason.trim()};
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'transfers', row: updated)],
+      operation: (operation: 'upsert_transfer', payload: updated),
+    );
+  }
+
   Future<String> addProduct({
     required String owner,
     required String name,
@@ -424,18 +490,13 @@ final class LedgerUseCases {
   Future<void> saveSettings({
     required String owner,
     required String storeName,
-    required Money openingCash,
     required String? backgroundUrl,
     required int brandColor,
   }) async {
-    if (openingCash.isNegative) {
-      throw const FormatException('Opening cash cannot be negative.');
-    }
     final row = {
       'id': owner,
       'owner': owner,
       'store_name': storeName.trim().isEmpty ? 'Daftari' : storeName.trim(),
-      'opening_cash': openingCash.value,
       'background_url': backgroundUrl,
       'brand_color': brandColor.toRadixString(16).padLeft(8, '0'),
     };

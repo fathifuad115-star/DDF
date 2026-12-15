@@ -6,7 +6,7 @@
   <p>
     <a href="https://fathifuad115-star.github.io/DDF/">Open Daftari</a>
     &nbsp;·&nbsp;
-    <a href="https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml">Download Android app</a>
+    <a href="https://github.com/fathifuad115-star/DDF/releases/latest">Download the latest app</a>
   </p>
   <p>
     <a href="https://github.com/fathifuad115-star/DDF/actions/workflows/checks.yml"><img alt="Web checks" src="https://github.com/fathifuad115-star/DDF/actions/workflows/checks.yml/badge.svg"></a>
@@ -31,7 +31,7 @@ The project includes an Arabic, right-to-left Flutter app for Android and Window
 
 ### Keep customer accounts clear
 
-Add opening balances, record debts and payments, and review each customer's history. Correct a sale by voiding it with a reason; its record remains visible, and the stock is restored.
+Add opening balances, record debts and payments, and review each customer's history. Correct manual debts or payments with an audited replacement; cancel itemized sales with a reason and restore stock.
 
 ### Know what is on the shelf
 
@@ -39,11 +39,11 @@ Create products with a photo, category, unit, purchase cost, and sale price. Rec
 
 ### See the whole shop, not just the ledger
 
-The dashboard brings together cash, inventory at cost, customer receivables, daily sales and expenses, and working capital. Record expenses separately from customer accounts.
+The dashboard calculates cash from recorded payments, incoming transfers, purchases, and expenses; it does not add an unverified opening-cash value. Inventory is valued at cost and receivables retain the existing ledger calculation. Incoming transfers have a separate ledger and affect cash until cancelled.
 
 ### Share and print a clean report
 
-Share a private customer statement link or print a customer statement or daily shop report to PDF. Change the store name, theme color, and dashboard background in settings.
+Share a private customer statement link, prepare an SMS with the current balance and statement link for your review, or print a customer statement or daily shop report to PDF. Change the store name, theme color, and dashboard background in settings.
 
 ## One sale, end to end
 
@@ -134,17 +134,13 @@ flowchart TD
 
 ## Get the Android app
 
-1. Open [the latest Flutter Android workflow](https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml).
-2. Select the latest successful run and download **`daftari-android-apk`** from Artifacts.
-3. Extract the ZIP on your Android phone and open `app-release.apk` to install it.
-
-GitHub retains each APK artifact for 30 days. The [web app](https://fathifuad115-star.github.io/DDF/) is available separately.
+1. Open [the latest release](https://github.com/fathifuad115-star/DDF/releases/latest).
+2. Download `app-release.apk` on your Android phone and open it to install.
 
 ## Get the Windows desktop app
 
-1. Open [the latest Flutter Android and Windows workflow](https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml).
-2. Select the latest successful run and download **`daftari-windows-desktop`** from Artifacts.
-3. Extract the ZIP and launch `daftari_mobile.exe`.
+1. Open [the latest release](https://github.com/fathifuad115-star/DDF/releases/latest).
+2. Download `daftari-windows.zip`, extract it, and launch `daftari_mobile.exe`.
 
 The Windows app keeps its offline database in the current Windows user's application data folder and syncs with Supabase when online.
 
@@ -157,8 +153,11 @@ Run these files in the Supabase SQL Editor, in order:
 1. [`schema.sql`](daftari/sql/schema.sql)
 2. [`migration.sql`](daftari/sql/migration.sql)
 3. [`migration_mobile_inventory.sql`](daftari/sql/migration_mobile_inventory.sql)
+4. [`migration_finance_updates.sql`](daftari/sql/migration_finance_updates.sql)
 
-The mobile migration creates the inventory, itemized-sales, expense, and store-settings tables, plus the purchase/sale database functions and image-storage policies. It also adds product details to shared customer statements. Create the owner account in **Authentication → Users** and sign in using its email and password.
+The mobile migration creates inventory, itemized-sales, expense, and settings tables. The finance migration adds the owner-protected incoming-transfer ledger. Create the owner account in **Authentication → Users** and sign in using its email and password.
+
+The in-app update option opens this releases page. Android still asks you to confirm installing a downloaded APK; updates are not installed silently. To publish Android and Windows downloads, push a version tag such as `v1.1.0`; GitHub Actions builds both apps and attaches them to that release.
 
 Both clients need only the Supabase project URL and a **publishable** key. Never place a `secret` or `service_role` key in client code. The app includes the supplied project's URL and publishable key as defaults; use `--dart-define` to configure a different project:
 

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../application/app_controller.dart';
 import '../../domain/entities/money.dart';
@@ -139,6 +140,48 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     } catch (error) { _showError(context, error); }
   }
 
+  Future<void> _debt() async {
+    final amount = TextEditingController();
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('تسجيل دين'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: amount, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ')),
+        const SizedBox(height: 10),
+        TextField(controller: note, decoration: const InputDecoration(labelText: 'ملاحظة (اختيارية)')),
+        const SizedBox(height: 8),
+        const Text('يمكنك إضافة الأصناف التي أخذها الزبون من زر «إضافة أصناف»؛ تُحسب أسعارها وتُخصم كمياتها من المخزون.'),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حفظ الدين'))],
+    ));
+    if (ok != true || !mounted) return;
+    try {
+      await widget.controller.useCases.recordDebt(owner: widget.controller.owner, customerId: widget.customerId, amount: Money.parse(amount.text), description: note.text);
+      await widget.controller.reload();
+      if (mounted) setState(() {});
+    } catch (error) { if (mounted) _showError(context, error); }
+  }
+
+  Future<void> _sendSms(Map<String, dynamic> row) async {
+    final phone = (row['phone'] as String? ?? '').trim();
+    if (phone.isEmpty) { _showError(context, 'أضف رقم هاتف الزبون أولًا.'); return; }
+    try {
+      final link = await widget.controller.useCases.customerShareLink(owner: widget.controller.owner, customer: row);
+      final balance = widget.controller.balanceFor(row);
+      final message = 'مرحبًا ${row['name']}، يوجد على حسابك رصيد ${balance.format()}. يمكنك مراجعة كشف الحساب من الرابط: $link';
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+        title: const Text('مراجعة رسالة SMS'),
+        content: SelectableText('إلى: $phone\n\n$message'),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('رجوع')), FilledButton.icon(onPressed: () => Navigator.pop(context, true), icon: const Icon(Icons.sms_outlined), label: const Text('فتح الرسائل'))],
+      ));
+      if (!mounted || confirmed != true) return;
+      final uri = Uri(scheme: 'sms', path: phone, queryParameters: {'body': message});
+      if (!await launchUrl(uri)) _showError(context, 'تعذر فتح تطبيق الرسائل على هذا الجهاز.');
+      await widget.controller.reload();
+    } catch (error) { if (mounted) _showError(context, error); }
+  }
+
   Future<void> _sale() async {
     final available = widget.controller.products.where((p) => p['active'] != false && (p['qty_on_hand'] as num? ?? 0) > 0).toList();
     if (available.isEmpty) { _showError(context, 'لا يوجد مخزون متاح للبيع.'); return; }
@@ -253,6 +296,35 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     }
   }
 
+  Future<void> _correct(Map<String, dynamic> entry) async {
+    final amount = TextEditingController(text: '${entry['amount']}');
+    final note = TextEditingController(text: entry['description'] as String? ?? '');
+    final reason = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('تصحيح الحركة'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ الصحيح')),
+        const SizedBox(height: 10), TextField(controller: note, decoration: const InputDecoration(labelText: 'البيان الصحيح')),
+        const SizedBox(height: 10), TextField(controller: reason, decoration: const InputDecoration(labelText: 'سبب التصحيح')),
+        const SizedBox(height: 8), const Text('سيتم إلغاء الحركة القديمة مع إبقائها في السجل، ثم تسجيل حركة جديدة بالقيمة الصحيحة.'),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('رجوع')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('تصحيح'))],
+    ));
+    if (ok != true || !mounted) return;
+    try {
+      final replacementAmount = Money.parse(amount.text);
+      if (reason.text.trim().isEmpty) throw const FormatException('أدخل سبب التصحيح.');
+      await widget.controller.useCases.voidTransaction(owner: widget.controller.owner, transaction: entry, reason: reason.text);
+      if (entry['type'] == 'payment') {
+        await widget.controller.useCases.recordPayment(owner: widget.controller.owner, customerId: widget.customerId, amount: replacementAmount, description: note.text);
+      } else {
+        await widget.controller.useCases.recordDebt(owner: widget.controller.owner, customerId: widget.customerId, amount: replacementAmount, description: note.text);
+      }
+      await widget.controller.reload();
+      if (mounted) setState(() {});
+    } catch (error) { if (mounted) _showError(context, error); }
+  }
+
   @override
   Widget build(BuildContext context) {
     final row = customer;
@@ -275,7 +347,12 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             OutlinedButton.icon(onPressed: () => _share(print: true), icon: const Icon(Icons.print_outlined), label: const Text('طباعة PDF')),
           ]),
         ]))),
-        Row(children: [Expanded(child: FilledButton.icon(onPressed: _sale, icon: const Icon(Icons.add_shopping_cart_rounded), label: const Text('إضافة أصناف'))), const SizedBox(width: 10), Expanded(child: FilledButton.tonalIcon(onPressed: _payment, icon: const Icon(Icons.payments_outlined), label: const Text('تسجيل سداد')))]),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(onPressed: _debt, icon: const Icon(Icons.add_rounded), label: const Text('تسجيل دين')),
+            FilledButton.tonalIcon(onPressed: _sale, icon: const Icon(Icons.add_shopping_cart_rounded), label: const Text('إضافة أصناف')),
+            OutlinedButton.icon(onPressed: _payment, icon: const Icon(Icons.payments_outlined), label: const Text('تسجيل سداد')),
+            OutlinedButton.icon(onPressed: () => _sendSms(row), icon: const Icon(Icons.sms_outlined), label: const Text('إرسال SMS')),
+          ]),
         const SizedBox(height: 16),
         Text('سجل الحساب', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
         const SizedBox(height: 8),
@@ -291,7 +368,10 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             if (entry['voided'] == true)
               const Padding(padding: EdgeInsets.only(top: 6), child: Text('ملغاة · محفوظة في السجل', style: TextStyle(color: Colors.red, fontSize: 12)))
             else
-              Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: () => _void(entry), icon: const Icon(Icons.undo_rounded, size: 18), label: const Text('إلغاء الحركة'))),
+              Align(alignment: AlignmentDirectional.centerEnd, child: Wrap(spacing: 4, children: [
+                if (items.isEmpty) TextButton.icon(onPressed: () => _correct(entry), icon: const Icon(Icons.edit_outlined, size: 18), label: const Text('تصحيح')),
+                TextButton.icon(onPressed: () => _void(entry), icon: const Icon(Icons.undo_rounded, size: 18), label: const Text('إلغاء الحركة')),
+              ])),
           ])));
         }),
       ]),

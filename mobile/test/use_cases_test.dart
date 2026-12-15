@@ -25,6 +25,35 @@ void main() {
     expect(repository.operations.single.operation, 'upsert_customer');
   });
 
+  test('manual debt preserves the existing ledger and queues a debt entry', () async {
+    await useCases.recordDebt(
+      owner: 'owner-1',
+      customerId: 'customer-1',
+      amount: Money.parse('8.75'),
+      description: 'Notebook',
+    );
+    final row = (await repository.list('owner-1', 'transactions')).single;
+    expect(row['type'], 'debt');
+    expect(row['amount'], 8.75);
+    expect(row['description'], 'Notebook');
+    expect(repository.operations.single.operation, 'upsert_transaction');
+  });
+
+  test('incoming transfer is recorded in a separate synced ledger', () async {
+    await useCases.recordTransfer(
+      owner: 'owner-1',
+      sender: 'Sender',
+      phone: '0590000000',
+      amount: Money.parse('25'),
+      note: 'Transfer',
+    );
+    final row = (await repository.list('owner-1', 'transfers')).single;
+    expect(row['sender_name'], 'Sender');
+    expect(row['amount'], 25);
+    expect(row['voided'], false);
+    expect(repository.operations.single.operation, 'upsert_transfer');
+  });
+
   test('sale commits transaction, line items, stock and one atomic RPC', () async {
     final product = {
       'id': 'product-1',

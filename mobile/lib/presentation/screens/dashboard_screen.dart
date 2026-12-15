@@ -161,7 +161,12 @@ final class _WeeklyOverview extends StatelessWidget {
   Widget build(BuildContext context) {
     final bars = List<double>.filled(7, 0);
     final today = DateTime.now();
+    final voidedTransactionIds = controller.transactions
+        .where((row) => row['voided'] == true)
+        .map((row) => row['id'])
+        .toSet();
     for (final item in controller.saleItems) {
+      if (voidedTransactionIds.contains(item['transaction_id'])) continue;
       final date = DateTime.tryParse(item['created_at'] as String? ?? '');
       if (date == null) continue;
       final difference = DateTime(today.year, today.month, today.day).difference(DateTime(date.year, date.month, date.day)).inDays;

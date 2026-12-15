@@ -12,6 +12,7 @@ import 'screens/customer_screen.dart';
 import 'screens/expense_screen.dart';
 import 'screens/inventory_screen.dart';
 import 'screens/settings_screen.dart';
+import 'screens/transfer_screen.dart';
 
 final class DaftariApp extends StatelessWidget {
   const DaftariApp({required this.repository, required this.sync, super.key});
@@ -237,6 +238,7 @@ final class _UserShellState extends State<UserShell> {
               CustomerScreen(controller: _controller),
               InventoryScreen(controller: _controller),
               ExpenseScreen(controller: _controller),
+              TransferScreen(controller: _controller),
               SettingsScreen(controller: _controller),
             ];
             return Theme(
@@ -282,6 +284,10 @@ final class _UserShellState extends State<UserShell> {
                                 label: Text('المصاريف'),
                               ),
                               NavigationRailDestination(
+                                icon: Icon(Icons.swap_horiz_rounded),
+                                label: Text('التحويلات'),
+                              ),
+                              NavigationRailDestination(
                                 icon: Icon(Icons.tune_rounded),
                                 label: Text('الإعدادات'),
                               ),
@@ -316,6 +322,10 @@ final class _UserShellState extends State<UserShell> {
                           NavigationDestination(
                             icon: Icon(Icons.receipt_long_outlined),
                             label: 'المصاريف',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.swap_horiz_rounded),
+                            label: 'التحويلات',
                           ),
                           NavigationDestination(
                             icon: Icon(Icons.tune_rounded),

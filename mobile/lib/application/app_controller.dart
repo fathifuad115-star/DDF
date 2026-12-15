@@ -25,6 +25,7 @@ final class AppController extends ChangeNotifier {
   List<Map<String, dynamic>> movements = [];
   List<Map<String, dynamic>> saleItems = [];
   List<Map<String, dynamic>> expenses = [];
+  List<Map<String, dynamic>> transfers = [];
   Map<String, dynamic> settings = {};
   int pending = 0;
   bool loading = false;
@@ -52,13 +53,13 @@ final class AppController extends ChangeNotifier {
     movements = await repository.list(owner, 'inventory_movements');
     saleItems = await repository.list(owner, 'sale_items');
     expenses = await repository.list(owner, 'expenses');
+    transfers = await repository.list(owner, 'transfers');
     final saved = await repository.list(owner, 'store_settings');
     settings = saved.isEmpty
         ? {
             'id': owner,
             'owner': owner,
             'store_name': 'دكانة أبو فتحي',
-            'opening_cash': 0,
             'brand_color': 'ff137c6e',
           }
         : saved.first;
@@ -97,28 +98,26 @@ final class AppController extends ChangeNotifier {
   }
 
   Money get cashBalance {
-    var cash = Money.fromDecimal((settings['opening_cash'] as num?) ?? 0);
-    for (final entry in transactions) {
-      if (entry['type'] == 'payment' && entry['voided'] != true) {
-        cash += Money.fromDecimal(entry['amount'] as num);
-      }
+      // opening_cash is intentionally excluded: only recorded activity counts.
+      return calculateCashBalance(
+        transactions: transactions,
+        movements: movements,
+        expenses: expenses,
+        transfers: transfers,
+      );
     }
-    for (final movement in movements.where((m) => m['movement_type'] == 'purchase')) {
-      final quantity = movement['quantity'] as num;
-      cash -= Money.fromDecimal(movement['unit_cost'] as num).timesQuantity(quantity);
-    }
-    for (final expense in expenses) {
-      cash -= Money.fromDecimal(expense['amount'] as num);
-    }
-    return cash;
-  }
 
   Money get workingCapital => cashBalance + inventoryValue + receivables;
 
   Money get todaySales {
     final today = DateTime.now();
     var total = const Money.zero();
+    final voidedTransactionIds = transactions
+        .where((row) => row['voided'] == true)
+        .map((row) => row['id'])
+        .toSet();
     for (final item in saleItems) {
+      if (voidedTransactionIds.contains(item['transaction_id'])) continue;
       final date = DateTime.tryParse(item['created_at'] as String? ?? '');
       if (date != null && date.year == today.year && date.month == today.month && date.day == today.day) {
         total += Money.fromDecimal(item['unit_price'] as num)

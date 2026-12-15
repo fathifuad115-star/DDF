@@ -42,6 +42,7 @@ final class SyncService {
           'inventory_movements',
           'sale_items',
           'expenses',
+          'transfers',
           'store_settings',
         ]) {
           final values = await remote.pull(table, owner);

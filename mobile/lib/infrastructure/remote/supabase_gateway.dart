@@ -21,6 +21,9 @@ final class SupabaseGateway {
       case 'upsert_expense':
         await client.from('expenses').upsert(payload);
         return;
+      case 'upsert_transfer':
+        await client.from('transfers').upsert(payload);
+        return;
       case 'upsert_settings':
         final row = Map<String, dynamic>.from(payload)..remove('id');
         await client.from('store_settings').upsert(row);

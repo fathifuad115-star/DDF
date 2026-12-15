@@ -41,4 +41,25 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('cash balance counts recorded activity and ignores voided entries', () {
+    final cash = calculateCashBalance(
+      transactions: [
+        {'type': 'payment', 'amount': 20, 'voided': false},
+        {'type': 'payment', 'amount': 90, 'voided': true},
+        {'type': 'debt', 'amount': 40, 'voided': false},
+      ],
+      movements: [
+        {'movement_type': 'purchase', 'quantity': 2, 'unit_cost': 3.25},
+      ],
+      expenses: [
+        {'amount': 1.50},
+      ],
+      transfers: [
+        {'amount': 10, 'voided': false},
+        {'amount': 100, 'voided': true},
+      ],
+    );
+    expect(cash, Money.parse('22'));
+  });
 }
