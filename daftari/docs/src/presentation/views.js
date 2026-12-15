@@ -26,7 +26,8 @@ const avatar = n => `<i class="av" style="--h:${[...n].reduce((h, c) => (h * 31 
 
 const rows = (c, txs, owner) => statementOf(c, txs).reverse().map((t, i) => `<li class="tx ${t.type}" style="--i:${i}">
   <div class="row"><b>${KINDS[t.type].label} ${Money.of(t.amount)}</b><span class="muted">الرصيد ${t.balance}</span></div>
-  <div class="row"><small class="muted">${day(t.occurred_at)} ${esc(t.description)}</small>${owner ? `<button class="ghost icon-action" data-void="${t.id}" aria-label="إلغاء الحركة" title="إلغاء الحركة">${icon('undo')}<span>إلغاء</span></button>` : ''}</div></li>`).join('');
+  <div class="row"><small class="muted">${day(t.occurred_at)} ${esc(t.description)}</small>${owner ? `<button class="ghost icon-action" data-void="${t.id}" aria-label="إلغاء الحركة" title="إلغاء الحركة">${icon('undo')}<span>إلغاء</span></button>` : ''}</div>
+  ${t.items?.length ? `<ul class="sale-items">${t.items.map(item => `<li>${esc(item.name)} · ${esc(item.quantity)} × ${Money.of(item.unit_price)} ₪</li>`).join('')}</ul>` : ''}</li>`).join('');
 
 export const home = d => {
   const s = dailySummary(d.customers, d.transactions);

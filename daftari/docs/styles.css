@@ -19,6 +19,7 @@ input:focus{outline:2px solid var(--mint);border-color:transparent}
 .btn:active,.ghost:active{transform:scale(.96)}.btn:hover{filter:brightness(1.1)}
 .list{list-style:none;padding:0;margin:0}.list a{color:inherit;text-decoration:none}.list .card{margin:8px 0}
 .tx{border-inline-start:4px solid #ef4444}.tx.payment{border-inline-start-color:var(--mint)}
+.sale-items{margin:8px 0 0;padding:8px 28px 0 0;border-top:1px dashed var(--line);font-size:.88rem;color:var(--mut)}
 .av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:hsl(var(--h) 55% 35%);flex:none;margin:auto}
 .row .av{margin:0}small{font-size:.8rem}summary{display:flex;align-items:center;cursor:pointer;font-weight:700}
 .status{display:flex;justify-content:space-between;align-items:center;padding:6px 0}

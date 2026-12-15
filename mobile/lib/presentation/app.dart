@@ -1,0 +1,259 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../application/app_controller.dart';
+import '../application/sync/sync_service.dart';
+import '../domain/repositories/ledger_repository.dart';
+import '../application/use_cases/ledger_use_cases.dart';
+import 'screens/dashboard_screen.dart';
+import 'screens/customer_screen.dart';
+import 'screens/expense_screen.dart';
+import 'screens/inventory_screen.dart';
+import 'screens/settings_screen.dart';
+
+final class DaftariApp extends StatelessWidget {
+  const DaftariApp({required this.repository, required this.sync, super.key});
+
+  final LedgerRepository repository;
+  final SyncService sync;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<AuthState>(
+        stream: Supabase.instance.client.auth.onAuthStateChange,
+        builder: (context, snapshot) {
+          final user = Supabase.instance.client.auth.currentUser;
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: 'Daftari',
+            theme: ThemeData(
+              useMaterial3: true,
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xff137c6e),
+                brightness: Brightness.light,
+              ),
+              scaffoldBackgroundColor: const Color(0xfff4f7f6),
+              cardTheme: CardThemeData(
+                elevation: 0,
+                color: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                  side: const BorderSide(color: Color(0xffe7eeeb)),
+                ),
+              ),
+              inputDecorationTheme: InputDecorationTheme(
+                filled: true,
+                fillColor: const Color(0xfff7f9f8),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+            home: user == null
+                ? const LoginScreen()
+                : UserShell(
+                    key: ValueKey(user.id),
+                    userId: user.id,
+                    email: user.email ?? '',
+                    repository: repository,
+                    sync: sync,
+                  ),
+          );
+        },
+      );
+}
+
+final class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+final class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await Supabase.instance.client.auth.signInWithPassword(
+        email: _email.text.trim(),
+        password: _password.text,
+      );
+    } on AuthException {
+      setState(() => _error = 'تعذّر الدخول. تحقّق من البريد وكلمة المرور.');
+    } catch (_) {
+      setState(() => _error = 'تعذّر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: Icon(Icons.auto_stories_rounded,
+                                  size: 34, color: Theme.of(context).colorScheme.primary),
+                            ),
+                            const SizedBox(height: 18),
+                            Text('دفتر فتحي', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 6),
+                            Text('دفتر الزبائن والمخزون', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.blueGrey)),
+                            const SizedBox(height: 24),
+                            TextFormField(
+                              controller: _email,
+                              keyboardType: TextInputType.emailAddress,
+                              textDirection: TextDirection.ltr,
+                              decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.mail_outline_rounded)),
+                              validator: (value) => value == null || !value.contains('@') ? 'أدخل البريد الإلكتروني الكامل' : null,
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              controller: _password,
+                              obscureText: true,
+                              decoration: const InputDecoration(labelText: 'كلمة المرور', prefixIcon: Icon(Icons.lock_outline_rounded)),
+                              validator: (value) => value == null || value.isEmpty ? 'أدخل كلمة المرور' : null,
+                              onFieldSubmitted: (_) => _signIn(),
+                            ),
+                            if (_error != null) ...[
+                              const SizedBox(height: 12),
+                              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                            ],
+                            const SizedBox(height: 20),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: FilledButton.icon(
+                                onPressed: _busy ? null : _signIn,
+                                icon: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.login_rounded),
+                                label: const Text('دخول إلى الدفتر'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+final class UserShell extends StatefulWidget {
+  const UserShell({required this.userId, required this.email, required this.repository, required this.sync, super.key});
+
+  final String userId;
+  final String email;
+  final LedgerRepository repository;
+  final SyncService sync;
+
+  @override
+  State<UserShell> createState() => _UserShellState();
+}
+
+final class _UserShellState extends State<UserShell> {
+  late final AppController _controller;
+  late final Timer _timer;
+  int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AppController(
+      owner: widget.userId,
+      repository: widget.repository,
+      useCases: LedgerUseCases(widget.repository),
+      sync: widget.sync,
+    );
+    unawaited(_controller.initialize());
+    _timer = widget.sync.startPeriodic(widget.userId);
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final pages = [
+              DashboardScreen(controller: _controller),
+              CustomerScreen(controller: _controller),
+              InventoryScreen(controller: _controller),
+              ExpenseScreen(controller: _controller),
+              SettingsScreen(controller: _controller),
+            ];
+            return Theme(
+              data: Theme.of(context).copyWith(
+                colorScheme: ColorScheme.fromSeed(
+                  seedColor: Color(_controller.brandColorValue),
+                  brightness: Brightness.light,
+                ),
+              ),
+              child: Scaffold(
+                body: SafeArea(
+                  bottom: false,
+                  child: IndexedStack(index: _index, children: pages),
+                ),
+                bottomNavigationBar: NavigationBar(
+                  selectedIndex: _index,
+                  onDestinationSelected: (value) => setState(() => _index = value),
+                  destinations: const [
+                    NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'الرئيسية'),
+                    NavigationDestination(icon: Icon(Icons.people_alt_outlined), label: 'الزبائن'),
+                    NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'الأصناف'),
+                    NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'المصاريف'),
+                    NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'الإعدادات'),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+}

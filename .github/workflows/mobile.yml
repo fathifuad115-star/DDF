@@ -1,0 +1,58 @@
+name: Flutter Android
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'daftari/sql/migration_mobile_inventory.sql'
+      - '.github/workflows/mobile.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'daftari/sql/migration_mobile_inventory.sql'
+      - '.github/workflows/mobile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          cache-dependency-path: mobile/pubspec.lock
+      - name: Generate Android platform scaffold
+        run: |
+          flutter create --platforms=android --org com.daftar --project-name daftari_mobile "$RUNNER_TEMP/flutter_shell"
+          cp -R "$RUNNER_TEMP/flutter_shell/android" mobile/android
+      - name: Resolve packages
+        working-directory: mobile
+        run: flutter pub get
+      - name: Format and analyze
+        working-directory: mobile
+        run: |
+          dart format lib test
+          flutter analyze
+      - name: Run unit tests
+        working-directory: mobile
+        run: flutter test
+      - name: Build release APK
+        working-directory: mobile
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daftari-android-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30

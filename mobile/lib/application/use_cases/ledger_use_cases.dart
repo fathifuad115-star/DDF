@@ -1,0 +1,431 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:uuid/uuid.dart';
+
+import '../../domain/entities/ledger_calculator.dart';
+import '../../domain/entities/money.dart';
+import '../../domain/repositories/ledger_repository.dart';
+
+final class LedgerUseCases {
+  LedgerUseCases(this.repository, {Uuid? uuid, Random? random})
+      : _uuid = uuid ?? const Uuid(),
+        _random = random ?? Random.secure();
+
+  final LedgerRepository repository;
+  final Uuid _uuid;
+  final Random _random;
+
+  Future<List<Map<String, dynamic>>> customers(String owner) async =>
+      (await repository.list(owner, 'customers'))
+          .where((row) => row['deleted'] != true)
+          .toList(growable: false);
+
+  Future<List<Map<String, dynamic>>> products(String owner) async =>
+      (await repository.list(owner, 'products'))
+          .where((row) => row['active'] != false)
+          .toList(growable: false);
+
+  Future<void> addCustomer({
+    required String owner,
+    required String name,
+    String phone = '',
+    Money openingBalance = const Money.zero(),
+  }) async {
+    final normalized = name.trim();
+    if (normalized.isEmpty) throw const FormatException('Customer name is required.');
+    final id = _uuid.v4();
+    final row = {
+      'id': id,
+      'owner': owner,
+      'name': normalized,
+      'phone': phone.trim(),
+      'opening_balance': openingBalance.value,
+      'deleted': false,
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'customers', row: row)],
+      operation: (operation: 'upsert_customer', payload: row),
+    );
+  }
+
+  Future<void> editCustomer({
+    required String owner,
+    required Map<String, dynamic> customer,
+    required String name,
+    required String phone,
+  }) async {
+    if (name.trim().isEmpty) throw const FormatException('Customer name is required.');
+    final updated = {...customer, 'name': name.trim(), 'phone': phone.trim()};
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'customers', row: updated)],
+      operation: (operation: 'upsert_customer', payload: updated),
+    );
+  }
+
+  Future<void> deleteCustomer({
+    required String owner,
+    required Map<String, dynamic> customer,
+  }) async {
+    final updated = {...customer, 'deleted': true};
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'customers', row: updated)],
+      operation: (operation: 'upsert_customer', payload: updated),
+    );
+  }
+
+  Future<void> recordPayment({
+    required String owner,
+    required String customerId,
+    required Money amount,
+    String description = '',
+  }) async {
+    if (amount.minorUnits <= 0) throw const FormatException('Payment must be positive.');
+    final row = {
+      'id': _uuid.v4(),
+      'owner': owner,
+      'customer_id': customerId,
+      'type': 'payment',
+      'amount': amount.value,
+      'description': description.trim(),
+      'occurred_at': DateTime.now().toUtc().toIso8601String(),
+      'voided': false,
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'transactions', row: row)],
+      operation: (operation: 'upsert_transaction', payload: row),
+    );
+  }
+
+  Future<String> addProduct({
+    required String owner,
+    required String name,
+    required Money cost,
+    required Money salePrice,
+    required num openingStock,
+    required num reorderLevel,
+    String category = 'General',
+    String unit = 'pcs',
+    String? imageUrl,
+  }) async {
+    if (name.trim().isEmpty) throw const FormatException('Product name is required.');
+    if (openingStock < 0 || reorderLevel < 0 || cost.isNegative || salePrice.isNegative) {
+      throw const FormatException('Prices and quantities cannot be negative.');
+    }
+    final id = _uuid.v4();
+    final row = {
+      'id': id,
+      'owner': owner,
+      'name': name.trim(),
+      'category': category.trim().isEmpty ? 'General' : category.trim(),
+      'unit': unit.trim().isEmpty ? 'pcs' : unit.trim(),
+      'image_url': imageUrl,
+      'qty_on_hand': openingStock,
+      'reorder_level': reorderLevel,
+      'cost_price': cost.value,
+      'sale_price': salePrice.value,
+      'active': true,
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'products', row: row)],
+      operation: (operation: 'upsert_product', payload: row),
+    );
+    return id;
+  }
+
+  Future<void> editProduct({
+    required String owner,
+    required Map<String, dynamic> product,
+    required String name,
+    required String category,
+    required String unit,
+    required Money cost,
+    required Money salePrice,
+    required num reorderLevel,
+  }) async {
+    if (name.trim().isEmpty || cost.isNegative || salePrice.isNegative || reorderLevel < 0) {
+      throw const FormatException('Check the product name, prices, and alert quantity.');
+    }
+    final updated = {
+      ...product,
+      'name': name.trim(),
+      'category': category.trim().isEmpty ? 'General' : category.trim(),
+      'unit': unit.trim().isEmpty ? 'pcs' : unit.trim(),
+      'cost_price': cost.value,
+      'sale_price': salePrice.value,
+      'reorder_level': reorderLevel,
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'products', row: updated)],
+      operation: (operation: 'upsert_product', payload: updated),
+    );
+  }
+
+  Future<void> saveProductImage({
+    required String owner,
+    required Map<String, dynamic> product,
+    required String imageUrl,
+  }) async {
+    final updated = {...product, 'image_url': imageUrl};
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'products', row: updated)],
+      operation: (operation: 'upsert_product', payload: updated),
+    );
+  }
+
+  Future<void> archiveProduct({
+    required String owner,
+    required Map<String, dynamic> product,
+  }) async {
+    if (((product['qty_on_hand'] as num?) ?? 0) > 0) {
+      throw const FormatException('Move or sell the remaining stock before archiving this item.');
+    }
+    final updated = {...product, 'active': false};
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'products', row: updated)],
+      operation: (operation: 'upsert_product', payload: updated),
+    );
+  }
+
+  Future<void> restock({
+    required String owner,
+    required Map<String, dynamic> product,
+    required num quantity,
+    required Money unitCost,
+    String note = '',
+  }) async {
+    if (quantity <= 0 || unitCost.isNegative) {
+      throw const FormatException('Enter a positive quantity and valid cost.');
+    }
+    final oldQuantity = (product['qty_on_hand'] as num?) ?? 0;
+    final oldCost = Money.fromDecimal((product['cost_price'] as num?) ?? 0);
+    final newQuantity = oldQuantity + quantity;
+    final weightedCost = Money.fromDecimal(
+      (oldQuantity * oldCost.minorUnits + quantity * unitCost.minorUnits) /
+          newQuantity /
+          100,
+    );
+    final movementId = _uuid.v4();
+    final occurredAt = DateTime.now().toUtc().toIso8601String();
+    final updated = {
+      ...product,
+      'qty_on_hand': newQuantity,
+      'cost_price': weightedCost.value,
+    };
+    final movement = {
+      'id': movementId,
+      'owner': owner,
+      'product_id': product['id'],
+      'movement_type': 'purchase',
+      'quantity': quantity,
+      'unit_cost': unitCost.value,
+      'note': note.trim(),
+      'occurred_at': occurredAt,
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [
+        (entity: 'products', row: updated),
+        (entity: 'inventory_movements', row: movement),
+      ],
+      operation: (
+        operation: 'record_stock_purchase',
+        payload: {
+          'p_movement_id': movementId,
+          'p_product_id': product['id'],
+          'p_quantity': quantity,
+          'p_unit_cost': unitCost.value,
+          'p_note': note.trim(),
+          'p_occurred_at': occurredAt,
+        },
+      ),
+    );
+  }
+
+  Future<void> sellToCustomer({
+    required String owner,
+    required String customerId,
+    required List<({Map<String, dynamic> product, num quantity})> lines,
+    String note = '',
+  }) async {
+    if (lines.isEmpty) throw const FormatException('Add at least one item.');
+    for (final line in lines) {
+      if (line.quantity <= 0 ||
+          line.quantity > ((line.product['qty_on_hand'] as num?) ?? 0)) {
+        throw FormatException('Insufficient stock for ${line.product['name']}.');
+      }
+    }
+    final transactionId = _uuid.v4();
+    final at = DateTime.now().toUtc().toIso8601String();
+    final total = saleTotal([
+      for (final line in lines)
+        (
+          price: Money.fromDecimal(line.product['sale_price'] as num),
+          quantity: line.quantity,
+        ),
+    ]);
+    final transaction = {
+      'id': transactionId,
+      'owner': owner,
+      'customer_id': customerId,
+      'type': 'debt',
+      'amount': total.decimal,
+      'description': note.trim().isEmpty ? 'Product sale' : note.trim(),
+      'occurred_at': at,
+      'voided': false,
+    };
+    final localRows = <({String entity, Map<String, dynamic> row})>[
+      (entity: 'transactions', row: transaction),
+    ];
+    final remoteLines = <Map<String, dynamic>>[];
+    for (final line in lines) {
+      final product = line.product;
+      final quantity = line.quantity;
+      final itemId = _uuid.v4();
+      final item = {
+        'id': itemId,
+        'owner': owner,
+        'transaction_id': transactionId,
+        'product_id': product['id'],
+        'product_name': product['name'],
+        'quantity': quantity,
+        'unit_price': product['sale_price'],
+        'unit_cost': product['cost_price'],
+        'created_at': at,
+      };
+      localRows.add((entity: 'sale_items', row: item));
+      localRows.add((entity: 'inventory_movements', row: {
+        'id': _uuid.v4(),
+        'owner': owner,
+        'product_id': product['id'],
+        'movement_type': 'sale',
+        'quantity': quantity,
+        'unit_cost': product['cost_price'],
+        'note': note.trim().isEmpty ? 'Customer sale' : note.trim(),
+        'source_transaction_id': transactionId,
+        'occurred_at': at,
+        'created_at': at,
+      }));
+      localRows.add((
+        entity: 'products',
+        row: {
+          ...product,
+          'qty_on_hand': (product['qty_on_hand'] as num) - quantity,
+        },
+      ));
+      remoteLines.add({'product_id': product['id'], 'quantity': quantity});
+    }
+    await repository.commit(
+      owner: owner,
+      rows: localRows,
+      operation: (
+        operation: 'create_customer_sale',
+        payload: {
+          'p_transaction_id': transactionId,
+          'p_customer_id': customerId,
+          'p_items': remoteLines,
+          'p_description': transaction['description'],
+          'p_occurred_at': at,
+        },
+      ),
+    );
+  }
+
+  Future<void> addExpense({
+    required String owner,
+    required String title,
+    required String category,
+    required Money amount,
+  }) async {
+    if (title.trim().isEmpty || amount.minorUnits <= 0) {
+      throw const FormatException('Enter an expense name and positive amount.');
+    }
+    final row = {
+      'id': _uuid.v4(),
+      'owner': owner,
+      'title': title.trim(),
+      'category': category.trim().isEmpty ? 'General' : category.trim(),
+      'amount': amount.value,
+      'incurred_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'expenses', row: row)],
+      operation: (operation: 'upsert_expense', payload: row),
+    );
+  }
+
+  Future<void> saveSettings({
+    required String owner,
+    required String storeName,
+    required Money openingCash,
+    required String? backgroundUrl,
+    required int brandColor,
+  }) async {
+    if (openingCash.isNegative) {
+      throw const FormatException('Opening cash cannot be negative.');
+    }
+    final row = {
+      'id': owner,
+      'owner': owner,
+      'store_name': storeName.trim().isEmpty ? 'Daftari' : storeName.trim(),
+      'opening_cash': openingCash.value,
+      'background_url': backgroundUrl,
+      'brand_color': brandColor.toRadixString(16).padLeft(8, '0'),
+    };
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'store_settings', row: row)],
+      operation: (operation: 'upsert_settings', payload: row),
+    );
+  }
+
+  Future<String> customerShareLink({
+    required String owner,
+    required Map<String, dynamic> customer,
+  }) async {
+    var token = customer['share_token'] as String?;
+    if (token == null || token.isEmpty) {
+      token = List<int>.generate(32, (_) => _random.nextInt(256))
+          .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+          .join();
+      final hash = sha256.convert(utf8.encode(token)).toString();
+      final updated = {
+        ...customer,
+        'share_token': token,
+        'token_hash': hash,
+      };
+      await repository.commit(
+        owner: owner,
+        rows: [(entity: 'customers', row: updated)],
+        operation: (operation: 'upsert_customer', payload: updated),
+      );
+      await repository.synchronize(owner);
+      if (await repository.pendingCount(owner) > 0) {
+        throw const StateError('تعذر تفعيل الرابط. تحقق من الاتصال ثم أعد المحاولة.');
+      }
+    }
+    return 'https://fathifuad115-star.github.io/DDF/daftari/docs/#s=$token';
+  }
+
+  Future<void> revokeCustomerLink({
+    required String owner,
+    required Map<String, dynamic> customer,
+  }) async {
+    final updated = {...customer, 'share_token': null, 'token_hash': null};
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'customers', row: updated)],
+      operation: (operation: 'upsert_customer', payload: updated),
+    );
+  }
+}

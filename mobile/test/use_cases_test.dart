@@ -1,0 +1,113 @@
+import 'package:daftari_mobile/application/use_cases/ledger_use_cases.dart';
+import 'package:daftari_mobile/domain/entities/money.dart';
+import 'package:daftari_mobile/domain/repositories/ledger_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late _MemoryRepository repository;
+  late LedgerUseCases useCases;
+
+  setUp(() {
+    repository = _MemoryRepository();
+    useCases = LedgerUseCases(repository);
+  });
+
+  test('new customer is committed locally and queued for sync', () async {
+    await useCases.addCustomer(
+      owner: 'owner-1',
+      name: '  Samir  ',
+      openingBalance: Money.parse('12.30'),
+    );
+
+    final rows = await repository.list('owner-1', 'customers');
+    expect(rows.single['name'], 'Samir');
+    expect(rows.single['opening_balance'], 12.3);
+    expect(repository.operations.single.operation, 'upsert_customer');
+  });
+
+  test('sale commits transaction, line items, stock and one atomic RPC', () async {
+    final product = {
+      'id': 'product-1',
+      'name': 'Rice',
+      'qty_on_hand': 8,
+      'sale_price': 2.50,
+      'cost_price': 1.25,
+    };
+
+    await useCases.sellToCustomer(
+      owner: 'owner-1',
+      customerId: 'customer-1',
+      lines: [(product: product, quantity: 3)],
+    );
+
+    expect((await repository.list('owner-1', 'products')).single['qty_on_hand'], 5);
+    expect((await repository.list('owner-1', 'transactions')).single['amount'], 7.5);
+    expect((await repository.list('owner-1', 'sale_items')).single['quantity'], 3);
+    expect(repository.operations.single.operation, 'create_customer_sale');
+  });
+
+  test('sale exceeding locally available stock fails without writing', () async {
+    await expectLater(
+      useCases.sellToCustomer(
+        owner: 'owner-1',
+        customerId: 'customer-1',
+        lines: [
+          (
+            product: {
+              'id': 'product-1',
+              'name': 'Rice',
+              'qty_on_hand': 1,
+              'sale_price': 2,
+              'cost_price': 1,
+            },
+            quantity: 2,
+          ),
+        ],
+      ),
+      throwsFormatException,
+    );
+    expect(repository.operations, isEmpty);
+  });
+}
+
+final class _MemoryRepository implements LedgerRepository {
+  final Map<String, Map<String, Map<String, dynamic>>> data = {};
+  final List<({String operation, Map<String, dynamic> payload})> operations = [];
+
+  @override
+  Future<void> commit({
+    required String owner,
+    required List<({String entity, Map<String, dynamic> row})> rows,
+    ({String operation, Map<String, dynamic> payload})? operation,
+  }) async {
+    for (final item in rows) {
+      (data[item.entity] ??= {})[item.row['id'] as String] = {
+        ...item.row,
+        'owner': owner,
+      };
+    }
+    if (operation case final value?) operations.add(value);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> get(String owner, String entity, String id) async =>
+      data[entity]?[id];
+
+  @override
+  Future<List<Map<String, dynamic>>> list(String owner, String entity) async =>
+      (data[entity]?.values ?? const <Map<String, dynamic>>[]).toList();
+
+  @override
+  Future<int> pendingCount(String owner) async => operations.length;
+
+  @override
+  Future<void> synchronize(String owner) async {}
+
+  @override
+  Future<String> uploadImage({
+    required String owner,
+    required String id,
+    required String filePath,
+  }) async =>
+      'https://example.invalid/$id.jpg';
+}
