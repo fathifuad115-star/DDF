@@ -107,6 +107,7 @@ To work on Android, install the current stable Flutter SDK and Android Studio, t
 
 ```bash
 cd mobile
+flutter create --platforms=android --org com.daftar --project-name daftari_mobile .
 flutter pub get
 dart format lib test
 flutter analyze
