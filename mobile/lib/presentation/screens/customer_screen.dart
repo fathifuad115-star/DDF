@@ -80,20 +80,36 @@ final class _CustomerTile extends StatelessWidget {
     final balance = controller.balanceFor(customer);
     final name = customer['name'] as String? ?? 'زبون';
     return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(controller: controller, customerId: customer['id'] as String))),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(children: [
-            CircleAvatar(radius: 24, backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Text(name.characters.first, style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), Text(customer['phone'] as String? ?? 'بدون رقم هاتف', style: const TextStyle(color: Colors.blueGrey, fontSize: 12))])),
-            const SizedBox(width: 6),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(balance.format(), style: TextStyle(fontWeight: FontWeight.w900, color: balance.isNegative ? const Color(0xff13816f) : const Color(0xffb84938))), const Text('الرصيد', style: TextStyle(color: Colors.blueGrey, fontSize: 11))]),
-            const SizedBox(width: 2),
-            const Icon(Icons.chevron_left_rounded, color: Colors.blueGrey),
-          ]),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(controller: controller, customerId: customer['id'] as String))),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  CircleAvatar(radius: 24, backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Text(name.characters.first, style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)), Text(customer['phone'] as String? ?? 'بدون رقم هاتف', style: const TextStyle(color: Colors.blueGrey, fontSize: 12))])),
+                  const SizedBox(width: 6),
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(balance.format(), style: TextStyle(fontWeight: FontWeight.w900, color: balance.isNegative ? const Color(0xff13816f) : const Color(0xffb84938))), const Text('الرصيد', style: TextStyle(color: Colors.blueGrey, fontSize: 11))]),
+                  const SizedBox(width: 2),
+                  const Icon(Icons.chevron_left_rounded, color: Colors.blueGrey),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CustomerDetailScreen(controller: controller, customerId: customer['id'] as String, startWithDebt: true))),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('تسجيل دين لهذا الزبون'),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -108,15 +124,26 @@ final class _CustomerEmpty extends StatelessWidget {
 }
 
 final class CustomerDetailScreen extends StatefulWidget {
-  const CustomerDetailScreen({required this.controller, required this.customerId, super.key});
+  const CustomerDetailScreen({required this.controller, required this.customerId, this.startWithDebt = false, super.key});
   final AppController controller;
   final String customerId;
+  final bool startWithDebt;
 
   @override
   State<CustomerDetailScreen> createState() => _CustomerDetailScreenState();
 }
 
 final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.startWithDebt) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _debt();
+      });
+    }
+  }
+
   Map<String, dynamic>? get customer {
     for (final row in widget.controller.customers) {
       if (row['id'] == widget.customerId) return row;
