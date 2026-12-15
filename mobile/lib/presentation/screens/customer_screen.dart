@@ -3,6 +3,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../application/app_controller.dart';
+import '../../domain/entities/ledger_calculator.dart';
 import '../../domain/entities/money.dart';
 import '../pdf_reports.dart';
 
