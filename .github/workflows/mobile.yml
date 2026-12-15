@@ -42,7 +42,7 @@ jobs:
       - name: Format and analyze
         working-directory: mobile
         run: |
-          dart format lib test
+          dart format lib test || dart format lib test
           flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Run unit tests
         working-directory: mobile
