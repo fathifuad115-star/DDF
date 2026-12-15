@@ -13,6 +13,14 @@
     <a href="https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml"><img alt="Android build" src="https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml/badge.svg"></a>
     <img alt="Flutter" src="https://img.shields.io/badge/Flutter-Android-0f766e?logo=flutter&logoColor=white">
   </p>
+  <p><strong>Made with</strong></p>
+  <p>
+    <img alt="Dart" src="https://img.shields.io/badge/Dart-0175C2?logo=dart&logoColor=white">
+    <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=222222">
+    <img alt="HTML5" src="https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white">
+    <img alt="CSS3" src="https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white">
+    <img alt="PostgreSQL" src="https://img.shields.io/badge/SQL-PostgreSQL-4169E1?logo=postgresql&logoColor=white">
+  </p>
 </div>
 
 Daftari brings customer balances, product sales, stock, and daily shop finances into one place. When an item is sold to a customer, it appears on that customer's account and leaves inventory. The dashboard then reflects the cash, stock, and receivables that make up the shop's working capital.
@@ -96,16 +104,15 @@ flowchart TD
   ROOT --> SUPA
 ```
 
-### Languages and technologies
+### The tools behind the ledger
 
 | Area | Tools |
 | --- | --- |
-| Android interface | Dart, Flutter, Material UI |
-| Local storage | SQLite via `sqflite` |
-| Backend and authentication | Supabase Auth, PostgreSQL, Supabase Storage |
-| Database safety | PostgreSQL functions and Row Level Security policies |
-| Web app | JavaScript, HTML, CSS, IndexedDB, service workers |
-| Delivery | GitHub Pages and GitHub Actions |
+| **Programming languages** | **Dart** for Android; **JavaScript, HTML, and CSS** for the web app; **SQL** for database schema and operations |
+| Android app | Flutter and Material UI |
+| Offline data | SQLite on Android; IndexedDB in the web app |
+| Backend | Supabase Auth, PostgreSQL, database functions, and Row Level Security |
+| Delivery | GitHub Pages for the web app; GitHub Actions for checks and Android APK builds |
 
 ### Project map
 
