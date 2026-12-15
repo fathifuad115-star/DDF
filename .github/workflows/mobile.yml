@@ -38,6 +38,9 @@ jobs:
       - name: Resolve packages
         working-directory: mobile
         run: flutter pub get
+      - name: Generate Android launcher icons
+        working-directory: mobile
+        run: dart run flutter_launcher_icons
       - name: Format and analyze
         working-directory: mobile
         run: |
