@@ -411,7 +411,7 @@ final class LedgerUseCases {
       );
       await repository.synchronize(owner);
       if (await repository.pendingCount(owner) > 0) {
-        throw const StateError('تعذر تفعيل الرابط. تحقق من الاتصال ثم أعد المحاولة.');
+        throw StateError('تعذر تفعيل الرابط. تحقق من الاتصال ثم أعد المحاولة.');
       }
     }
     return 'https://fathifuad115-star.github.io/DDF/daftari/docs/#s=$token';
