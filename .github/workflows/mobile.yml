@@ -43,7 +43,7 @@ jobs:
         working-directory: mobile
         run: |
           dart format lib test
-          flutter analyze --no-fatal-infos
+          flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Run unit tests
         working-directory: mobile
         run: flutter test

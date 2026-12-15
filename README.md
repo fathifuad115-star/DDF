@@ -158,7 +158,7 @@ Run these files in the Supabase SQL Editor, in order:
 
 The mobile migration creates inventory, itemized-sales, expense, and settings tables. The finance migration adds the owner-protected incoming-transfer ledger. The debt-form migration enables saving optional items and an extra amount as one atomic customer debt. Create the owner account in **Authentication → Users** and sign in using its email and password.
 
-The in-app update option opens this releases page. Android still asks you to confirm installing a downloaded APK; updates are not installed silently. To publish Android and Windows downloads, push a version tag such as `v1.1.3`; GitHub Actions builds both apps and attaches them to that release.
+The in-app update option opens this releases page. Android still asks you to confirm installing a downloaded APK; updates are not installed silently. To publish Android and Windows downloads, push a version tag such as `v1.1.4`; GitHub Actions builds both apps and attaches them to that release.
 
 Both clients need only the Supabase project URL and a **publishable** key. Never place a `secret` or `service_role` key in client code. The app includes the supplied project's URL and publishable key as defaults; use `--dart-define` to configure a different project:
 
