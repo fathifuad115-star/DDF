@@ -159,6 +159,15 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
       await widget.controller.useCases.recordDebt(owner: widget.controller.owner, customerId: widget.customerId, amount: Money.parse(amount.text), description: note.text);
       await widget.controller.reload();
       if (mounted) setState(() {});
+      final hasStock = widget.controller.products.any((p) => p['active'] != false && ((p['qty_on_hand'] as num?) ?? 0) > 0);
+      if (hasStock && mounted) {
+        final addItems = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+          title: const Text('إضافة أصناف؟'),
+          content: const Text('هل تريد تسجيل الأصناف التي أخذها الزبون؟ تُحسب أسعارها تلقائيًا وتُخصم كمياتها من المخزون.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('لاحقًا')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('اختيار الأصناف'))],
+        ));
+        if (addItems == true && mounted) await _sale();
+      }
     } catch (error) { if (mounted) _showError(context, error); }
   }
 
