@@ -1,148 +1,165 @@
 <div align="center">
-  <img src="daftari/docs/icon-192.png" width="92" height="92" alt="Daftari app icon">
+  <img src="daftari/docs/icon-512.png" alt="Daftari" width="112" height="112">
   <h1>Daftari</h1>
-  <p><strong>A customer ledger for debts, payments, and account statements.</strong></p>
-<p>Android · Offline-first · Supabase sync · Existing web PWA</p>
+  <p><strong>A practical ledger for a neighborhood shop.</strong></p>
+  <p>Customer accounts · Inventory · Daily finances</p>
   <p>
-    <a href="https://fathifuad115-star.github.io/DDF/">Live app</a> ·
-    <a href="https://github.com/fathifuad115-star/DDF/actions">CI and APK downloads</a>
+    <a href="https://fathifuad115-star.github.io/DDF/">Open the web app</a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/fathifuad115-star/DDF/actions">Get the Android app</a>
   </p>
   <p>
-    <img alt="Checks" src="https://github.com/fathifuad115-star/DDF/actions/workflows/checks.yml/badge.svg">
-    <img alt="Platform" src="https://img.shields.io/badge/platform-Flutter%20Android-0f766e">
+    <a href="https://github.com/fathifuad115-star/DDF/actions/workflows/checks.yml"><img alt="Web checks" src="https://github.com/fathifuad115-star/DDF/actions/workflows/checks.yml/badge.svg"></a>
+    <a href="https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml"><img alt="Android build" src="https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml/badge.svg"></a>
+    <img alt="Flutter" src="https://img.shields.io/badge/Flutter-Android-0f766e?logo=flutter&logoColor=white">
   </p>
 </div>
 
-Daftari contains two clients for the same Supabase ledger: the existing installable web app and a native Flutter Android app in `mobile/`. The Android app is built around local-first data, offline operation, and account-level synchronization across devices.
+Daftari keeps customer balances and shop finances together. Record a sale against a customer, track the stock that left the shelf, and see what remains in cash, inventory, and receivables. The Android app saves changes on the phone first and syncs them with Supabase when a connection is available.
 
-## Product overview
+## Two ways to use Daftari
 
-- Track opening balances, debts, payments, and customer details.
-- Keep an auditable transaction history; void entries with a recorded reason instead of deleting them.
-- Continue working offline. Pending changes are saved in IndexedDB and sent in order after reconnection.
-- Sync the same ledger across phones signed in to the same Supabase account.
-- Share a customer statement through a private link. The public statement omits the customer's phone number; links can be revoked.
-- Print a clean A4 statement or save it as a PDF.
-- Install the responsive PWA on Android and iOS.
-- Record products, stock purchases, weighted-average costs, customer sales, and expenses.
-- See cash, inventory value, receivables, daily activity, and working capital in the owner dashboard.
-- Keep product sales as itemized customer transactions. Customer share statements include purchased items and can be printed to PDF.
-- Change the store name, visual theme, and store background; add product photos.
+| Android app | Web app |
+| --- | --- |
+| Flutter app with local SQLite storage and a sync queue | Installable PWA served by GitHub Pages |
+| Customer accounts, itemized sales, inventory, expenses, settings | Customer accounts, payments, shared statements, and A4 printing |
+| Daily finance dashboard and PDF reports | Works in a mobile browser or from the home screen |
+
+Both clients use the same Supabase account and customer ledger. Inventory and shop finance features are available in the Android app.
+
+## What it does
+
+- **Customer accounts:** opening balances, debts, payments, searchable customer list, and a dated activity history.
+- **Itemized sales:** add products to a customer's account; the sale records its items and updates available stock.
+- **Inventory:** product photos, categories, units, purchase history, weighted-average costs, and low-stock alerts.
+- **Daily finances:** cash, inventory value at cost, receivables, daily sales and expenses, and working capital.
+- **Reports:** print or save a customer statement or daily shop report as PDF. Share a private customer statement link from the web app.
+- **Shop settings:** store name, theme color, and background image.
+- **Offline work:** Android changes are stored in SQLite and queued for sync. Pending changes are sent when connectivity returns.
+
+## How the numbers stay consistent
+
+Money calculations use integer agorot inside the app. A product sale is committed by a PostgreSQL function that checks stock, writes the customer transaction and item snapshots, then updates inventory in one database transaction. Retrying a queued sale does not deduct its stock twice. Voiding a sale restores the recorded quantities and keeps the original entry in the account history.
+
+Working capital is calculated as:
+
+```text
+cash + inventory at cost + customer receivables
+```
+
+Purchases and expenses reduce cash. Customer payments increase cash and reduce receivables. Sales add receivables and reduce inventory.
 
 ## Architecture
 
-The code follows Clean Architecture: business rules stay independent from browser and network details, while dependencies point inward.
+The Flutter client keeps business rules separate from the screen and storage code. Dependencies are assembled in `main.dart`; the repository interface lets the application use a local-first implementation backed by SQLite and Supabase.
 
 ```mermaid
-flowchart LR
-  UI[Presentation<br/>Views and Controller] --> APP[Application<br/>Use Cases and Sync]
-  APP --> DOMAIN[Domain<br/>Money and Ledger]
-  INFRA[Infrastructure<br/>IndexedDB and Supabase] -. implements ports .-> APP
-  MAIN[Composition Root<br/>main.js] --> UI
-  MAIN --> APP
-  MAIN --> INFRA
+flowchart TD
+  UI[Presentation<br/>Flutter screens] --> APP[Application<br/>Use cases and sync]
+  APP --> DOMAIN[Domain<br/>Money and ledger rules]
+  APP --> PORT[Ledger repository interface]
+  SQLITE[SQLite records and outbox] -. adapter .-> PORT
+  SUPA[Supabase gateway] -. adapter .-> PORT
+  ROOT[main.dart<br/>Composition root] --> UI
+  ROOT --> SQLITE
+  ROOT --> SUPA
 ```
-
-### Data flow
 
 ```mermaid
 sequenceDiagram
-  actor User
-  participant App as Daftari PWA
-  participant IDB as IndexedDB
+  actor Owner
+  participant App as Android app
+  participant Local as SQLite
   participant Queue as Outbox
-  participant DB as Supabase
-  User->>App: Record a debt or payment
-  App->>IDB: Save the updated ledger
-  App->>Queue: Enqueue the change
-  Note over App,Queue: If offline, keep the change pending
-  App->>DB: Push queued rows in order when online
-  DB-->>App: Return current customer and transaction rows
-  App->>IDB: Store the synchronized state
+  participant Cloud as Supabase
+  Owner->>App: Record a payment or sale
+  App->>Local: Save records in one local transaction
+  App->>Queue: Add the sync operation
+  App-->>Owner: Show the saved change immediately
+  Queue->>Cloud: Send when online
+  Cloud-->>Local: Return current account and inventory data
 ```
 
-### Project structure
+### Repository layout
 
 ```text
-daftari/
-├── docs/                     PWA served by GitHub Pages
-│   └── src/
-│       ├── domain/           Money values and ledger calculations
-│       ├── application/      Use cases, session, ports, synchronization
-│       ├── infrastructure/   IndexedDB and Supabase gateways
-│       └── presentation/     Accessible views and UI controller
-├── sql/                      Supabase schema and migration
-└── tests/                    Domain, use-case, sync, gateway, and view tests
-mobile/
-├── lib/domain/               Exact money and business calculations
-├── lib/application/          Use cases, app state, and synchronization
-├── lib/infrastructure/       SQLite outbox and Supabase adapters
-└── lib/presentation/         Flutter screens and responsive navigation
+.
+├── mobile/                         Flutter Android client
+│   ├── lib/domain/                  Money and ledger rules
+│   ├── lib/application/             Use cases, app state, synchronization
+│   ├── lib/infrastructure/          SQLite and Supabase adapters
+│   ├── lib/presentation/            Screens and PDF reports
+│   └── test/                        Domain and use-case tests
+├── daftari/                        Existing web PWA
+│   ├── docs/src/                    Domain, application, infrastructure, UI
+│   ├── sql/                         Supabase schema and migrations
+│   └── tests/                       Web architecture checks
+├── .github/workflows/               Web checks and Android APK build
+└── index.html                       GitHub Pages entry point
 ```
 
-### Flutter dependency direction
+## Set up Supabase
 
-```mermaid
-flowchart LR
-  UI[Presentation] --> APP[Application and Use Cases]
-  APP --> DOMAIN[Domain]
-  APP --> PORTS[Repository Interfaces]
-  SQLITE[SQLite] -. implements .-> PORTS
-  SUPABASE[Supabase Gateway] --> APP
-  ROOT[Composition Root] --> UI
-  ROOT --> SQLITE
-  ROOT --> SUPABASE
+Run these scripts in the Supabase **SQL Editor**, in order:
+
+1. [`schema.sql`](daftari/sql/schema.sql)
+2. [`migration.sql`](daftari/sql/migration.sql)
+3. [`migration_mobile_inventory.sql`](daftari/sql/migration_mobile_inventory.sql)
+
+The final migration creates inventory, itemized sales, expenses, store settings, storage policies, and the atomic purchase/sale functions. It also adds product details to shared customer statements.
+
+Create the owner account under **Authentication → Users**, then sign in to the app with that account. Both clients should use the project URL and a **publishable** key. Never put a `secret` or `service_role` key in a client app. Row Level Security scopes private rows to the signed-in owner; the public statement function returns only the fields needed for a shared statement. Treat a share link as private: anyone who has it can open that customer's statement.
+
+Flutter configuration can be supplied at build time:
+
+```bash
+flutter build apk --release \
+  --dart-define=SUPABASE_URL=https://your-project.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 ```
+
+The project includes the supplied Supabase project's URL and publishable key as defaults. Replace them if you use another project.
 
 ## Run locally
 
-Requirements: Node.js 18 or newer and a Supabase project.
+### Android
 
-```bash
-cd daftari
-npm test
-```
-
-To work on Android, install the current stable Flutter SDK and Android Studio, then:
+Install the stable Flutter SDK, Android Studio, and Java 21. Then generate the Android platform folder and run the app:
 
 ```bash
 cd mobile
 flutter create --platforms=android --org com.daftar --project-name daftari_mobile .
 flutter pub get
 dart format lib test
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 flutter run
 ```
 
-To run the PWA, serve `daftari/docs` with a local static web server and open its localhost URL. Do not open `index.html` directly from the file system; browser modules, IndexedDB, and service workers require a secure origin such as `localhost` or HTTPS.
+### Web PWA
 
-## Configure Supabase
+Use Node.js 22 or later for the web checks:
 
-1. Create a Supabase project.
-2. In **SQL Editor**, run `sql/schema.sql`, then `sql/migration.sql`, then `sql/migration_mobile_inventory.sql` to enable inventory and finance tables/RPCs. The last migration updates public customer statements to include sale item details.
-3. In **Authentication → Users**, create the owner account. Sign in with that account's full email address and password.
-4. The PWA uses `docs/config.js`. Flutter uses the project URL and **publishable** key in `mobile/lib/main.dart`, overridable with `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_PUBLISHABLE_KEY=...`. Never put a `secret` or `service_role` key in either client.
-5. Disable public sign-ups in Authentication if the ledger is private.
+```bash
+cd daftari
+npm test
+```
 
-Row Level Security limits customer and transaction access to the signed-in owner. The customer statement endpoint returns only the statement fields needed by the viewer. A share link is a bearer secret: anyone who receives it can open that customer's statement, so send it privately. Revoking a link requires an internet connection to take effect immediately.
+To open the PWA locally, serve `daftari/docs` over `localhost` or HTTPS. Do not open `index.html` directly from the filesystem; browser modules, IndexedDB, and service workers need a secure origin.
 
-Mobile migration RPCs commit a customer sale and its stock movements atomically on the server. Local changes are saved to SQLite before sync, and remain queued on connection failure. The app uses the same signed-in Supabase account across devices. Working capital is presented as cash + inventory at cost + customer receivables; stock purchases and expenses reduce cash, while sale items add receivables and reduce stock.
+## Download the Android APK
 
-## Deploy
+GitHub Actions builds a release APK when mobile code or its database migration changes. Open [Actions → Flutter Android](https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml), choose the latest successful run, and download the **`daftari-android-apk`** artifact. Extract the ZIP on your phone and open `app-release.apk` to install it. GitHub keeps each artifact for 30 days.
 
-GitHub Pages is configured to serve the repository root. The root `index.html` forwards visitors to the PWA in `daftari/docs`.
+## Web deployment
 
-1. Open **Settings → Pages** in the repository.
-2. Choose **Deploy from a branch**, branch `main`, folder `/(root)`.
-3. Open the [live app](https://fathifuad115-star.github.io/DDF/).
+GitHub Pages serves the repository root. The root [`index.html`](index.html) forwards to the PWA in `daftari/docs`. To check the deployment, visit the [live app](https://fathifuad115-star.github.io/DDF/).
 
-On mobile, use the browser's **Install app** or **Add to Home Screen** action to launch Daftari without browser controls.
+## Continuous integration
 
-## Verification
+- **Checks** runs the web architecture test on pushes and pull requests.
+- **Flutter Android** formats and analyzes Dart, runs the Flutter tests, builds a release APK, and uploads it as a downloadable artifact.
 
-GitHub Actions runs the web test suite and Flutter checks. The Android workflow formats, analyzes, tests, builds a release APK, and stores it as the `daftari-android-apk` artifact. To download it, open **Actions → Flutter Android → latest successful run → Artifacts**. Artifacts are retained for 30 days.
+## Stack
 
-## Technology
-
-Flutter · Dart · SQLite · Supabase Auth and PostgreSQL · Row Level Security · Android APK · Vanilla JavaScript PWA · IndexedDB · GitHub Pages
+Flutter · Dart · Material UI · SQLite · Supabase Auth · PostgreSQL · Row Level Security · GitHub Actions · GitHub Pages · IndexedDB · JavaScript
