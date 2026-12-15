@@ -94,8 +94,14 @@ final class _LoginScreenState extends State<LoginScreen> {
         email: _email.text.trim(),
         password: _password.text,
       );
-    } on AuthException {
-      setState(() => _error = 'تعذّر الدخول. تحقّق من البريد وكلمة المرور.');
+    } on AuthException catch (error) {
+      final message = error.message.toLowerCase();
+      setState(() {
+        _error = message.contains('email not confirmed') ||
+                message.contains('email_not_confirmed')
+            ? 'الحساب غير مفعّل. أكّد البريد الإلكتروني أو فعّل المستخدم من Supabase.'
+            : 'بيانات الدخول غير صحيحة، أو لا يوجد حساب بهذا البريد في Supabase.';
+      });
     } catch (_) {
       setState(() => _error = 'تعذّر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.');
     } finally {
@@ -121,20 +127,25 @@ final class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Container(
-                              width: 72,
-                              height: 72,
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.primaryContainer,
-                                borderRadius: BorderRadius.circular(24),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(24),
+                              child: Image.asset(
+                                'assets/brand/daftari-logo.png',
+                                width: 88,
+                                height: 88,
+                                fit: BoxFit.cover,
                               ),
-                              child: Icon(Icons.auto_stories_rounded,
-                                  size: 34, color: Theme.of(context).colorScheme.primary),
                             ),
                             const SizedBox(height: 18),
                             Text('دفتر فتحي', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(height: 6),
                             Text('دفتر الزبائن والمخزون', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.blueGrey)),
+                            const SizedBox(height: 8),
+                            Text(
+                              'يجب إنشاء حسابك أولًا من Supabase ← Authentication ← Users',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.blueGrey),
+                            ),
                             const SizedBox(height: 24),
                             TextFormField(
                               controller: _email,
