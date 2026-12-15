@@ -278,7 +278,7 @@ final class LedgerUseCases {
       'owner': owner,
       'customer_id': customerId,
       'type': 'debt',
-      'amount': total.decimal,
+      'amount': total.value,
       'description': note.trim().isEmpty ? 'Product sale' : note.trim(),
       'occurred_at': at,
       'voided': false,
