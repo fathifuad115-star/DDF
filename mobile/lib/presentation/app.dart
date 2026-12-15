@@ -249,19 +249,80 @@ final class _UserShellState extends State<UserShell> {
               child: Scaffold(
                 body: SafeArea(
                   bottom: false,
-                  child: IndexedStack(index: _index, children: pages),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final wide = constraints.maxWidth >= 900;
+                      final content = IndexedStack(
+                        index: _index,
+                        children: pages,
+                      );
+                      if (!wide) return content;
+                      return Row(
+                        children: [
+                          NavigationRail(
+                            selectedIndex: _index,
+                            onDestinationSelected: (value) =>
+                                setState(() => _index = value),
+                            labelType: NavigationRailLabelType.all,
+                            destinations: const [
+                              NavigationRailDestination(
+                                icon: Icon(Icons.grid_view_rounded),
+                                label: Text('الرئيسية'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.people_alt_outlined),
+                                label: Text('الزبائن'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.inventory_2_outlined),
+                                label: Text('الأصناف'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.receipt_long_outlined),
+                                label: Text('المصاريف'),
+                              ),
+                              NavigationRailDestination(
+                                icon: Icon(Icons.tune_rounded),
+                                label: Text('الإعدادات'),
+                              ),
+                            ],
+                          ),
+                          const VerticalDivider(width: 1),
+                          Expanded(child: content),
+                        ],
+                      );
+                    },
+                  ),
                 ),
-                bottomNavigationBar: NavigationBar(
-                  selectedIndex: _index,
-                  onDestinationSelected: (value) => setState(() => _index = value),
-                  destinations: const [
-                    NavigationDestination(icon: Icon(Icons.grid_view_rounded), label: 'الرئيسية'),
-                    NavigationDestination(icon: Icon(Icons.people_alt_outlined), label: 'الزبائن'),
-                    NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: 'الأصناف'),
-                    NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'المصاريف'),
-                    NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'الإعدادات'),
-                  ],
-                ),
+                bottomNavigationBar: MediaQuery.sizeOf(context).width >= 900
+                    ? null
+                    : NavigationBar(
+                        selectedIndex: _index,
+                        onDestinationSelected: (value) =>
+                            setState(() => _index = value),
+                        destinations: const [
+                          NavigationDestination(
+                            icon: Icon(Icons.grid_view_rounded),
+                            label: 'الرئيسية',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.people_alt_outlined),
+                            label: 'الزبائن',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.inventory_2_outlined),
+                            label: 'الأصناف',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.receipt_long_outlined),
+                            label: 'المصاريف',
+                          ),
+                          NavigationDestination(
+                            icon: Icon(Icons.tune_rounded),
+                            label: 'الإعدادات',
+                          ),
+                        ],
+                      ),
               ),
             );
           },

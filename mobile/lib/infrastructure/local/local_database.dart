@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
 final class LocalDatabase {
@@ -8,7 +10,13 @@ final class LocalDatabase {
 
   Future<Database> get database async {
     if (_database case final database?) return database;
-    final file = path.join(await getDatabasesPath(), 'daftari_mobile.db');
+    final file = Platform.isWindows
+        ? path.join(
+            (await getApplicationSupportDirectory()).path,
+            'databases',
+            'daftari_mobile.db',
+          )
+        : path.join(await getDatabasesPath(), 'daftari_mobile.db');
     final opened = await openDatabase(
       file,
       version: 1,

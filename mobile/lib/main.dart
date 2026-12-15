@@ -1,4 +1,7 @@
+import 'dart:io' show Platform;
+
 import 'package:material_ui/material_ui.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'application/sync/sync_service.dart';
@@ -18,6 +21,10 @@ const supabasePublishableKey = String.fromEnvironment(
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isWindows) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,

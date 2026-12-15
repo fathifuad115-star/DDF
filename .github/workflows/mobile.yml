@@ -1,4 +1,4 @@
-name: Flutter Android
+name: Flutter Apps
 
 on:
   push:
@@ -71,5 +71,43 @@ jobs:
         with:
           name: daftari-android-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Windows platform scaffold
+        shell: pwsh
+        run: |
+          flutter create --platforms=android,windows --org com.daftar --project-name daftari_mobile "$env:RUNNER_TEMP\flutter_shell"
+          Copy-Item -Recurse "$env:RUNNER_TEMP\flutter_shell\windows" mobile\windows
+          Copy-Item -Recurse "$env:RUNNER_TEMP\flutter_shell\android" mobile\android
+      - name: Resolve packages
+        working-directory: mobile
+        run: flutter pub get
+      - name: Generate Windows launcher icon
+        working-directory: mobile
+        run: dart run flutter_launcher_icons
+      - name: Format and analyze
+        working-directory: mobile
+        run: |
+          dart format lib test
+          flutter analyze --no-fatal-infos
+      - name: Run unit tests
+        working-directory: mobile
+        run: flutter test
+      - name: Build Windows desktop app
+        working-directory: mobile
+        run: flutter build windows --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daftari-windows-desktop
+          path: mobile/build/windows/x64/runner/Release/**
           if-no-files-found: error
           retention-days: 30

@@ -25,7 +25,7 @@
 
 Daftari brings customer balances, product sales, stock, and daily shop finances into one place. When an item is sold to a customer, it appears on that customer's account and leaves inventory. The dashboard then reflects the cash, stock, and receivables that make up the shop's working capital.
 
-The project includes an Arabic, right-to-left Flutter app for Android and an installable web app. Android saves each change on the device first, then syncs it with Supabase when a connection is available.
+The project includes an Arabic, right-to-left Flutter app for Android and Windows, plus an installable web app. The native apps save changes locally first and sync them with Supabase when a connection is available.
 
 ## Made for the way a shop runs
 
@@ -57,7 +57,7 @@ flowchart LR
   I --> D[Refresh the shop dashboard]
 ```
 
-The sale and its stock movements are written together by a PostgreSQL function. If the phone is offline, the app saves the change locally and queues it for the same operation when the connection returns.
+The sale and its stock movements are written together by a PostgreSQL function. If a device is offline, the app saves the change locally and queues it for the same operation when the connection returns.
 
 ## Built around dependable numbers
 
@@ -78,15 +78,15 @@ cash + inventory at cost + customer receivables
 
 Purchases and expenses reduce cash. Payments increase cash and reduce receivables. Product sales add receivables and reduce inventory.
 
-## Android and web
+## Android, Windows, and web
 
-| Android | Web |
-| --- | --- |
-| Flutter app with local SQLite storage and an ordered sync queue | Installable PWA hosted on GitHub Pages |
-| Customer accounts, inventory, itemized sales, expenses, and settings | Customer accounts, payments, shareable statements, and A4 printing |
-| Daily finance dashboard and PDF reports | Opens in a mobile browser and can be added to the home screen |
+| Android | Windows desktop | Web |
+| --- | --- | --- |
+| Flutter app with local SQLite storage and an ordered sync queue | Flutter desktop app with local SQLite and a wide-screen navigation rail | Installable PWA hosted on GitHub Pages |
+| Customer accounts, inventory, itemized sales, expenses, and settings | Same customer, inventory, finance, and report tools as Android | Customer accounts, payments, shareable statements, and A4 printing |
+| Daily finance dashboard and PDF reports | Uses the same Supabase account and sync queue | Opens in a mobile browser and can be added to the home screen |
 
-Both clients use the same Supabase project and signed-in customer ledger. Inventory and shop-finance screens are currently part of the Android app.
+All three clients connect to the same Supabase customer ledger. Android and Windows also share inventory and shop-finance features.
 
 ## How it is built
 
@@ -108,11 +108,11 @@ flowchart TD
 
 | Area | Tools |
 | --- | --- |
-| **Programming languages** | **Dart** for Android; **JavaScript, HTML, and CSS** for the web app; **SQL** for database schema and operations |
-| Android app | Flutter and Material UI |
-| Offline data | SQLite on Android; IndexedDB in the web app |
+| **Programming languages** | **Dart** for Android and Windows; **JavaScript, HTML, and CSS** for the web app; **SQL** for database schema and operations |
+| Native apps | Flutter and Material UI |
+| Offline data | SQLite on Android and Windows; IndexedDB in the web app |
 | Backend | Supabase Auth, PostgreSQL, database functions, and Row Level Security |
-| Delivery | GitHub Pages for the web app; GitHub Actions for checks and Android APK builds |
+| Delivery | GitHub Pages for the web app; GitHub Actions for checks, Android APKs, and Windows desktop builds |
 
 ### Project map
 
@@ -139,6 +139,14 @@ flowchart TD
 3. Extract the ZIP on your Android phone and open `app-release.apk` to install it.
 
 GitHub retains each APK artifact for 30 days. The [web app](https://fathifuad115-star.github.io/DDF/) is available separately.
+
+## Get the Windows desktop app
+
+1. Open [the latest Flutter Android and Windows workflow](https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml).
+2. Select the latest successful run and download **`daftari-windows-desktop`** from Artifacts.
+3. Extract the ZIP and launch `daftari_mobile.exe`.
+
+The Windows app keeps its offline database in the current Windows user's application data folder and syncs with Supabase when online.
 
 ## For developers
 
