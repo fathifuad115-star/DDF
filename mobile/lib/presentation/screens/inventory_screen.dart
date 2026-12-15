@@ -40,7 +40,7 @@ final class _InventoryScreenState extends State<InventoryScreen> {
         Row(children: [Expanded(child: TextField(controller: stock, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'رصيد أولي'))), const SizedBox(width: 8), Expanded(child: TextField(controller: reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'تنبيه عند')))]),
         const SizedBox(height: 8),
         OutlinedButton.icon(onPressed: () async { image = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 82); setDialogState(() {}); }, icon: const Icon(Icons.add_photo_alternate_outlined), label: Text(image == null ? 'إضافة صورة للصنف (اختياري)' : 'تم اختيار صورة')),
-      ]))),
+      ])),
       actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')), FilledButton.icon(onPressed: () => Navigator.pop(context, true), icon: const Icon(Icons.save_outlined), label: const Text('حفظ الصنف'))],
     )));
     if (ok != true || !mounted) return;

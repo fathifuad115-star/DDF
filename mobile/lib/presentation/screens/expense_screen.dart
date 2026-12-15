@@ -51,7 +51,7 @@ final class _ExpenseScreenState extends State<ExpenseScreen> {
           subtitle: Text('${expense['category']} · ${_shortDate(expense['incurred_at'] as String?) }'),
           trailing: Text(Money.fromDecimal(expense['amount'] as num).format(), style: const TextStyle(fontWeight: FontWeight.w800)),
         ))),
-      ]))),
+      ])),
     ]);
   }
 }

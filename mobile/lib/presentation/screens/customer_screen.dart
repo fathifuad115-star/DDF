@@ -64,7 +64,7 @@ final class _CustomerScreenState extends State<CustomerScreen> {
         const SizedBox(height: 10),
         if (rows.isEmpty) _CustomerEmpty(hasCustomers: widget.controller.customers.isNotEmpty)
         else ...rows.map((customer) => _CustomerTile(controller: widget.controller, customer: customer)),
-      ]))),
+      ])),
     ]);
   }
 }
