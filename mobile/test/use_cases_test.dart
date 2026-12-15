@@ -68,6 +68,36 @@ void main() {
     );
     expect(repository.operations, isEmpty);
   });
+
+  test('voiding a sale restores local stock and preserves its history', () async {
+    final product = {
+      'id': 'product-1',
+      'name': 'Rice',
+      'qty_on_hand': 8,
+      'sale_price': 2.50,
+      'cost_price': 1.25,
+    };
+    await repository.commit(
+      owner: 'owner-1',
+      rows: [(entity: 'products', row: product)],
+    );
+    await useCases.sellToCustomer(
+      owner: 'owner-1',
+      customerId: 'customer-1',
+      lines: [(product: product, quantity: 3)],
+    );
+    final transaction = (await repository.list('owner-1', 'transactions')).single;
+
+    await useCases.voidTransaction(
+      owner: 'owner-1',
+      transaction: transaction,
+      reason: 'Entered twice',
+    );
+
+    expect((await repository.list('owner-1', 'products')).single['qty_on_hand'], 8);
+    expect((await repository.list('owner-1', 'transactions')).single['voided'], true);
+    expect(repository.operations.last.operation, 'upsert_transaction');
+  });
 }
 
 final class _MemoryRepository implements LedgerRepository {

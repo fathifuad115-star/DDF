@@ -216,6 +216,43 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
     if (mounted) Navigator.pop(context);
   }
 
+  Future<void> _void(Map<String, dynamic> entry) async {
+    final reason = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('إلغاء الحركة'),
+        content: TextField(
+          controller: reason,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'سبب الإلغاء'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('تأكيد الإلغاء'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await widget.controller.useCases.voidTransaction(
+        owner: widget.controller.owner,
+        transaction: entry,
+        reason: reason.text,
+      );
+      await widget.controller.reload();
+      if (mounted) setState(() {});
+    } catch (error) {
+      if (mounted) _showError(context, error);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final row = customer;
@@ -251,6 +288,10 @@ final class _CustomerDetailScreenState extends State<CustomerDetailScreen> {
             if ((entry['description'] as String? ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(entry['description'] as String, style: const TextStyle(color: Colors.blueGrey))),
             for (final item in items) Padding(padding: const EdgeInsets.only(top: 5), child: Text('• ${item['product_name']} × ${item['quantity']} · ${Money.fromDecimal(item['unit_price'] as num).format()}', style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
             const SizedBox(height: 4), Text(_date(entry['occurred_at'] as String?), style: const TextStyle(fontSize: 11, color: Colors.blueGrey)),
+            if (entry['voided'] == true)
+              const Padding(padding: EdgeInsets.only(top: 6), child: Text('ملغاة · محفوظة في السجل', style: TextStyle(color: Colors.red, fontSize: 12)))
+            else
+              Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: () => _void(entry), icon: const Icon(Icons.undo_rounded, size: 18), label: const Text('إلغاء الحركة'))),
           ])));
         }),
       ]),

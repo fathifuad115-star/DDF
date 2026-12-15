@@ -340,6 +340,63 @@ final class LedgerUseCases {
     );
   }
 
+  Future<void> voidTransaction({
+    required String owner,
+    required Map<String, dynamic> transaction,
+    required String reason,
+  }) async {
+    if (transaction['voided'] == true) return;
+    if (reason.trim().isEmpty) {
+      throw const FormatException('Add a reason before voiding this entry.');
+    }
+    final updated = {
+      ...transaction,
+      'voided': true,
+      'void_reason': reason.trim(),
+    };
+    final rows = <({String entity, Map<String, dynamic> row})>[
+      (entity: 'transactions', row: updated),
+    ];
+    final items = await repository.list(owner, 'sale_items');
+    final products = await repository.list(owner, 'products');
+    final saleItems = items.where((item) => item['transaction_id'] == transaction['id']);
+    final quantities = <String, num>{};
+    final saleByProduct = <String, Map<String, dynamic>>{};
+    for (final item in saleItems) {
+      final productId = item['product_id'] as String?;
+      if (productId == null) continue;
+      quantities.update(productId, (quantity) => quantity + (item['quantity'] as num),
+          ifAbsent: () => item['quantity'] as num);
+      saleByProduct[productId] = item;
+    }
+    for (final product in products) {
+      final productId = product['id'] as String;
+      final quantity = quantities[productId];
+      if (quantity == null) continue;
+      final item = saleByProduct[productId]!;
+      rows.add((entity: 'products', row: {
+        ...product,
+        'qty_on_hand': ((product['qty_on_hand'] as num?) ?? 0) + quantity,
+      }));
+      rows.add((entity: 'inventory_movements', row: {
+        'id': _uuid.v4(),
+        'owner': owner,
+        'product_id': productId,
+        'movement_type': 'adjustment',
+        'quantity': quantity,
+        'unit_cost': item['unit_cost'],
+        'source_transaction_id': transaction['id'],
+        'note': 'Voided sale: ${reason.trim()}',
+        'occurred_at': DateTime.now().toUtc().toIso8601String(),
+      }));
+    }
+    await repository.commit(
+      owner: owner,
+      rows: rows,
+      operation: (operation: 'upsert_transaction', payload: updated),
+    );
+  }
+
   Future<void> addExpense({
     required String owner,
     required String title,
