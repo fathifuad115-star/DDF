@@ -31,6 +31,7 @@ final class AppController extends ChangeNotifier {
   List<Map<String, dynamic>> saleItems = [];
   List<Map<String, dynamic>> expenses = [];
   List<Map<String, dynamic>> transfers = [];
+  List<Map<String, dynamic>> syncConflicts = [];
   Map<String, dynamic> settings = {};
   int pending = 0;
   bool loading = false;
@@ -40,6 +41,10 @@ final class AppController extends ChangeNotifier {
 
   void _handleSyncStateChange() {
     if (_disposed) return;
+    if (!sync.isSyncing && sync.takeReconciliationRefresh() && !loading) {
+      unawaited(_refreshAfterSync());
+      return;
+    }
     if (!sync.isSyncing && sync.isSynchronized && !loading) {
       unawaited(_refreshAfterSync());
       return;
@@ -104,6 +109,7 @@ final class AppController extends ChangeNotifier {
     saleItems = await repository.list(owner, 'sale_items');
     expenses = await repository.list(owner, 'expenses');
     transfers = await repository.list(owner, 'transfers');
+    syncConflicts = await repository.list(owner, 'sync_conflicts');
     final saved = await repository.list(owner, 'store_settings');
     settings = saved.isEmpty
         ? {
@@ -125,6 +131,16 @@ final class AppController extends ChangeNotifier {
     } else {
       await _refreshPendingCount();
     }
+  }
+
+  Future<void> acknowledgeSyncConflict(Map<String, dynamic> conflict) async {
+    final acknowledged = {...conflict, 'status': 'acknowledged'};
+    await repository.commit(
+      owner: owner,
+      rows: [(entity: 'sync_conflicts', row: acknowledged)],
+    );
+    await reload();
+    await synchronize();
   }
 
   Money balanceFor(Map<String, dynamic> customer) => customerBalance(

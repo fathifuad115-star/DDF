@@ -11,37 +11,47 @@ final class SupabaseGateway implements SyncRemoteGateway {
 
   @override
   Future<void> execute(String operation, Map<String, dynamic> payload) async {
-    switch (operation) {
-      case 'upsert_customer':
-        await client.from('customers').upsert(payload);
-        return;
-      case 'upsert_transaction':
-        await client.from('transactions').upsert(payload);
-        return;
-      case 'upsert_product':
-        await client.from('products').upsert(payload);
-        return;
-      case 'upsert_expense':
-        await client.from('expenses').upsert(payload);
-        return;
-      case 'upsert_transfer':
-        await client.from('transfers').upsert(payload);
-        return;
-      case 'upsert_settings':
-        final row = Map<String, dynamic>.from(payload)..remove('id');
-        await client.from('store_settings').upsert(row);
-        return;
-      case 'record_stock_purchase':
-        await client.rpc('record_stock_purchase', params: payload);
-        return;
-      case 'create_customer_sale':
-        await client.rpc('create_customer_sale', params: payload);
-        return;
-      case 'create_customer_debt':
-        await client.rpc('create_customer_debt', params: payload);
-        return;
-      default:
-        throw StateError('Unsupported queued operation: $operation');
+    try {
+      switch (operation) {
+        case 'upsert_customer':
+          await client.from('customers').upsert(payload);
+          return;
+        case 'upsert_transaction':
+          await client.from('transactions').upsert(payload);
+          return;
+        case 'upsert_product':
+          await client.from('products').upsert(payload);
+          return;
+        case 'upsert_expense':
+          await client.from('expenses').upsert(payload);
+          return;
+        case 'upsert_transfer':
+          await client.from('transfers').upsert(payload);
+          return;
+        case 'upsert_settings':
+          final row = Map<String, dynamic>.from(payload)..remove('id');
+          await client.from('store_settings').upsert(row);
+          return;
+        case 'record_stock_purchase':
+          await client.rpc('record_stock_purchase', params: payload);
+          return;
+        case 'create_customer_sale':
+          await client.rpc('create_customer_sale', params: payload);
+          return;
+        case 'create_customer_debt':
+          await client.rpc('create_customer_debt', params: payload);
+          return;
+        default:
+          throw StateError('Unsupported queued operation: $operation');
+      }
+    } on PostgrestException catch (error) {
+      final rejection = classifyBusinessRejection(
+        operation: operation,
+        code: error.code,
+        message: error.message,
+      );
+      if (rejection != null) throw rejection;
+      rethrow;
     }
   }
 

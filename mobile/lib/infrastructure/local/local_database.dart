@@ -8,18 +8,21 @@ import 'package:sqflite/sqflite.dart';
 import '../../application/sync/sync_ports.dart';
 
 final class LocalDatabase implements SyncLocalStore {
+  LocalDatabase({this.databasePath});
+
   static const _outboxVersionKey = '_daftari_outbox_version';
+  final String? databasePath;
   Database? _database;
 
   Future<Database> get database async {
     if (_database case final database?) return database;
-    final file = Platform.isWindows
+    final file = databasePath ?? (Platform.isWindows
         ? path.join(
             (await getApplicationSupportDirectory()).path,
             'databases',
             'daftari_mobile.db',
           )
-        : path.join(await getDatabasesPath(), 'daftari_mobile.db');
+        : path.join(await getDatabasesPath(), 'daftari_mobile.db'));
     final opened = await openDatabase(
       file,
       version: 1,
@@ -157,6 +160,82 @@ final class LocalDatabase implements SyncLocalStore {
   }
 
   @override
+  Future<void> rejectPending({
+    required String owner,
+    required int sequence,
+    required String operation,
+    required Map<String, dynamic> operationPayload,
+    required String userMessage,
+    required Map<String, List<Map<String, dynamic>>> authoritativeSnapshot,
+  }) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final conflictId = sequence.toString();
+      final existingConflict = await txn.query(
+        'records',
+        columns: ['id'],
+        where: 'owner = ? AND entity = ? AND id = ?',
+        whereArgs: [owner, 'sync_conflicts', conflictId],
+        limit: 1,
+      );
+      if (existingConflict.isNotEmpty) return;
+
+      final pendingRows = await txn.query(
+        'outbox',
+        columns: ['sequence', 'payload'],
+        where: 'owner = ?',
+        whereArgs: [owner],
+        orderBy: 'sequence ASC',
+      );
+      final optimisticRows = <LocalSyncRow>[];
+      for (final pending in pendingRows) {
+        if (pending['sequence'] == sequence) continue;
+        optimisticRows.addAll(_optimisticRowsFrom(pending['payload']! as String));
+      }
+
+      final now = DateTime.now().toUtc().toIso8601String();
+      await _applySnapshot(txn, owner, authoritativeSnapshot, now);
+      await txn.delete(
+        'outbox',
+        where: 'owner = ? AND sequence = ?',
+        whereArgs: [owner, sequence],
+      );
+      await _restoreOptimisticRows(txn, owner, optimisticRows, now);
+
+      final row = {
+        'id': conflictId,
+        'owner': owner,
+        'operation': operation,
+        'operation_payload': operationPayload,
+        'message': userMessage,
+        'status': 'unresolved',
+        'created_at': now,
+      };
+      await txn.insert(
+        'records',
+        {
+          'owner': owner,
+          'entity': 'sync_conflicts',
+          'id': conflictId,
+          'payload': jsonEncode(row),
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+  }
+
+  @override
+  Future<int> unresolvedConflictCount(String owner) async {
+    final conflicts = await records(owner, 'sync_conflicts');
+    return conflicts.where((row) => row['status'] == 'unresolved').length;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> syncConflicts(String owner) async =>
+      records(owner, 'sync_conflicts');
+
+  @override
   Future<void> replaceRemoteSnapshot(
     String owner,
     Map<String, List<Map<String, dynamic>>> entities,
@@ -173,60 +252,80 @@ final class LocalDatabase implements SyncLocalStore {
       );
       final optimisticRows = <LocalSyncRow>[];
       for (final pending in pendingRows) {
-        final stored = Map<String, dynamic>.from(
-          jsonDecode(pending['payload']! as String) as Map,
-        );
-        if (stored[_outboxVersionKey] != 1 || stored['local_rows'] is! List) {
-          continue;
-        }
-        for (final value in stored['local_rows'] as List<dynamic>) {
-          final item = Map<String, dynamic>.from(value as Map);
-          optimisticRows.add((
-            entity: item['entity']! as String,
-            row: Map<String, dynamic>.from(item['row']! as Map),
-          ));
-        }
+        optimisticRows.addAll(_optimisticRowsFrom(pending['payload']! as String));
       }
 
-      for (final entry in entities.entries) {
-        await txn.delete(
-          'records',
-          where: 'owner = ? AND entity = ?',
-          whereArgs: [owner, entry.key],
-        );
-        final batch = txn.batch();
-        for (final value in entry.value) {
-          final row = {...value, 'owner': owner};
-          batch.insert('records', {
-            'owner': owner,
-            'entity': entry.key,
-            'id': row['id'] as String,
-            'payload': jsonEncode(row),
-            'updated_at': now,
-          });
-        }
-        await batch.commit(noResult: true);
-      }
-
-      if (optimisticRows.isNotEmpty) {
-        final batch = txn.batch();
-        for (final item in optimisticRows) {
-          final row = {...item.row, 'owner': owner};
-          batch.insert(
-            'records',
-            {
-              'owner': owner,
-              'entity': item.entity,
-              'id': row['id'] as String,
-              'payload': jsonEncode(row),
-              'updated_at': now,
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
-        await batch.commit(noResult: true);
-      }
+      await _applySnapshot(txn, owner, entities, now);
+      await _restoreOptimisticRows(txn, owner, optimisticRows, now);
     });
+  }
+
+  List<LocalSyncRow> _optimisticRowsFrom(String encodedPayload) {
+    final stored = Map<String, dynamic>.from(jsonDecode(encodedPayload) as Map);
+    if (stored[_outboxVersionKey] != 1 || stored['local_rows'] is! List) {
+      return const [];
+    }
+    return [
+      for (final value in stored['local_rows'] as List<dynamic>)
+        (
+          entity: Map<String, dynamic>.from(value as Map)['entity']! as String,
+          row: Map<String, dynamic>.from(
+            Map<String, dynamic>.from(value as Map)['row']! as Map,
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _applySnapshot(
+    Transaction txn,
+    String owner,
+    Map<String, List<Map<String, dynamic>>> entities,
+    String now,
+  ) async {
+    for (final entry in entities.entries) {
+      await txn.delete(
+        'records',
+        where: 'owner = ? AND entity = ?',
+        whereArgs: [owner, entry.key],
+      );
+      final batch = txn.batch();
+      for (final value in entry.value) {
+        final row = {...value, 'owner': owner};
+        batch.insert('records', {
+          'owner': owner,
+          'entity': entry.key,
+          'id': row['id'] as String,
+          'payload': jsonEncode(row),
+          'updated_at': now,
+        });
+      }
+      await batch.commit(noResult: true);
+    }
+  }
+
+  Future<void> _restoreOptimisticRows(
+    Transaction txn,
+    String owner,
+    List<LocalSyncRow> optimisticRows,
+    String now,
+  ) async {
+    if (optimisticRows.isEmpty) return;
+    final batch = txn.batch();
+    for (final item in optimisticRows) {
+      final row = {...item.row, 'owner': owner};
+      batch.insert(
+        'records',
+        {
+          'owner': owner,
+          'entity': item.entity,
+          'id': row['id'] as String,
+          'payload': jsonEncode(row),
+          'updated_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
   }
 
   @override

@@ -102,7 +102,11 @@ final class DashboardScreen extends StatelessWidget {
                 ),
                 subtitle: Text(
                   syncFailed
-                      ? 'بياناتك المحلية محفوظة. تحقق من الاتصال ثم أعد المزامنة.'
+                      ? controller.syncConflicts.any(
+                              (item) => item['status'] == 'unresolved',
+                            )
+                          ? 'رُفضت عملية وحُفظ تنبيهها. افتح الإعدادات لمراجعتها.'
+                          : 'بياناتك المحلية محفوظة. تحقق من الاتصال ثم أعد المزامنة.'
                       : controller.sync.isSyncing
                           ? 'جارٍ الاتصال وتحديث البيانات.'
                           : controller.pending > 0

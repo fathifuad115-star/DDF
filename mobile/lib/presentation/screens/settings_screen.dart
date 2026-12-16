@@ -107,10 +107,89 @@ final class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _acknowledgeConflict(Map<String, dynamic> conflict) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await widget.controller.acknowledgeSyncConflict(conflict);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تمت مراجعة التنبيه وحُفظ في سجل التعارضات.'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر حفظ مراجعة التنبيه. حاول مرة أخرى.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _conflictDetails(Map<String, dynamic> conflict) {
+    final rawPayload = conflict['operation_payload'];
+    if (rawPayload is! Map) return 'تفاصيل العملية محفوظة محليًا.';
+    final payload = Map<String, dynamic>.from(rawPayload);
+    final customerId = payload['p_customer_id'];
+    final customer = widget.controller.customers.where(
+      (item) => item['id'] == customerId,
+    );
+    final customerName = customer.isEmpty ? null : customer.first['name'];
+    final rawItems = payload['p_items'];
+    final itemDetails = rawItems is List
+        ? rawItems.map((value) {
+            if (value is! Map) return '';
+            final item = Map<String, dynamic>.from(value);
+            final product = widget.controller.products.where(
+              (row) => row['id'] == item['product_id'],
+            );
+            final name = product.isEmpty ? 'صنف محفوظ' : product.first['name'];
+            return '$name × ${item['quantity']}';
+          }).where((value) => value.isNotEmpty).join('، ')
+        : '';
+    return [
+      if (customerName is String && customerName.isNotEmpty) customerName,
+      if (itemDetails.isNotEmpty) itemDetails,
+      if (customerName == null && itemDetails.isEmpty)
+        'تفاصيل العملية محفوظة محليًا.',
+    ].join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 110), children: [
         Text('الإعدادات', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
         const SizedBox(height: 14),
+        for (final conflict in widget.controller.syncConflicts)
+          Card(
+            color: conflict['status'] == 'unresolved'
+                ? Theme.of(context).colorScheme.errorContainer
+                : null,
+            child: ListTile(
+              leading: Icon(conflict['status'] == 'unresolved'
+                  ? Icons.warning_amber_rounded
+                  : Icons.history_rounded),
+              title: Text(conflict['status'] == 'unresolved'
+                  ? 'عملية لم تُسجّل على الحساب'
+                  : 'تنبيه مزامنة تمت مراجعته'),
+              subtitle: Text(
+                '${conflict['message'] ?? 'تعذر اعتماد العملية.'} '
+                '${_conflictDetails(conflict)} '
+                '${conflict['status'] == 'unresolved' ? 'راجع السجل ثم أعد تسجيلها عند الحاجة.' : 'بيانات العملية محفوظة في سجل التعارضات المحلي.'}',
+              ),
+              trailing: conflict['status'] == 'unresolved'
+                  ? TextButton(
+                      onPressed: _saving
+                          ? null
+                          : () => _acknowledgeConflict(conflict),
+                      child: const Text('تمت المراجعة'),
+                    )
+                  : const Icon(Icons.check_circle_outline_rounded),
+            ),
+          ),
         Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('المحل والدفتر', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 12),
