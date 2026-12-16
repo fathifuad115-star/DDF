@@ -123,37 +123,97 @@ final class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   bool _busy = false;
+  bool _creatingAccount = false;
   String? _error;
+  String? _notice;
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     super.dispose();
   }
 
-  Future<void> _signIn() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() { _busy = true; _error = null; });
+  void _toggleAccountMode() {
+    if (_busy) return;
+    setState(() {
+      _creatingAccount = !_creatingAccount;
+      _error = null;
+      _notice = null;
+    });
+  }
+
+  Future<void> _submit() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
     try {
-      await Supabase.instance.client.auth.signInWithPassword(
-        email: _email.text.trim(),
-        password: _password.text,
-      );
+      if (_creatingAccount) {
+        final result = await Supabase.instance.client.auth.signUp(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+        if (mounted && result.session == null) {
+          setState(() {
+            _notice = 'أرسلنا رابط تفعيل إلى بريدك الإلكتروني. افتحه ثم سجّل الدخول.';
+          });
+        }
+      } else {
+        await Supabase.instance.client.auth.signInWithPassword(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+      }
     } on AuthException catch (error) {
-      final message = error.message.toLowerCase();
-      setState(() {
-        _error = message.contains('email not confirmed') ||
-                message.contains('email_not_confirmed')
-            ? 'الحساب غير مفعّل. أكّد البريد الإلكتروني أو فعّل المستخدم من Supabase.'
-            : 'بيانات الدخول غير صحيحة، أو لا يوجد حساب بهذا البريد في Supabase.';
-      });
+      if (mounted) setState(() => _error = _friendlyAuthError(error));
     } catch (_) {
-      setState(() => _error = 'تعذّر الاتصال. تحقق من الإنترنت ثم أعد المحاولة.');
+      if (mounted) {
+        setState(() => _error = _creatingAccount
+            ? 'تعذر إنشاء الحساب الآن. تحقق من الاتصال وحاول مجددًا.'
+            : 'تعذر الاتصال بالخدمة. تحقق من الإنترنت وحاول مجددًا.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  String _friendlyAuthError(AuthException error) {
+    final message = error.message.toLowerCase();
+    if (message.contains('email not confirmed') ||
+        message.contains('email_not_confirmed')) {
+      return 'تحقق من بريدك واضغط رابط التفعيل قبل تسجيل الدخول.';
+    }
+    if (_creatingAccount &&
+        (message.contains('already registered') ||
+            message.contains('user already exists'))) {
+      return 'هذا البريد مسجّل بالفعل. بدّل إلى تسجيل الدخول.';
+    }
+    if (_creatingAccount &&
+        (message.contains('signup_disabled') ||
+            message.contains('signups not allowed') ||
+            message.contains('signups are disabled'))) {
+      return 'إنشاء الحسابات غير متاح حاليًا. اطلب من المسؤول تفعيله.';
+    }
+    if (_creatingAccount &&
+        (message.contains('password') &&
+            (message.contains('weak') ||
+                message.contains('short') ||
+                message.contains('characters')))) {
+      return 'كلمة المرور قصيرة أو لا تحقق شروط الأمان. اختر كلمة مرور أقوى.';
+    }
+    if (message.contains('rate limit') || message.contains('too many requests')) {
+      return 'محاولات كثيرة خلال وقت قصير. انتظر قليلًا ثم حاول مجددًا.';
+    }
+    if (_creatingAccount) {
+      return 'تعذر إنشاء الحساب بهذه البيانات. تحقق من البريد وحاول مجددًا.';
+    }
+    return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
   }
 
   @override
@@ -184,44 +244,128 @@ final class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                             const SizedBox(height: 18),
-                            Text('RASEED | رصيد', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 6),
-                            Text('دفتر الزبائن والمخزون', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.blueGrey)),
-                            const SizedBox(height: 8),
                             Text(
-                              'يجب إنشاء حسابك أولًا من Supabase ← Authentication ← Users',
+                              'RASEED | رصيد',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _creatingAccount
+                                  ? 'أنشئ حسابك لمتابعة دفتر المحل'
+                                  : 'سجّل الدخول إلى دفتر المحل',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(color: Colors.blueGrey),
                               textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.blueGrey),
                             ),
                             const SizedBox(height: 24),
                             TextFormField(
                               controller: _email,
                               keyboardType: TextInputType.emailAddress,
                               textDirection: TextDirection.ltr,
-                              decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.mail_outline_rounded)),
-                              validator: (value) => value == null || !value.contains('@') ? 'أدخل البريد الإلكتروني الكامل' : null,
+                              autofillHints: const [AutofillHints.email],
+                              decoration: const InputDecoration(
+                                labelText: 'البريد الإلكتروني',
+                                prefixIcon: Icon(Icons.mail_outline_rounded),
+                              ),
+                              validator: (value) => value == null ||
+                                      !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                          .hasMatch(value.trim())
+                                  ? 'أدخل بريدًا إلكترونيًا صحيحًا'
+                                  : null,
                             ),
                             const SizedBox(height: 12),
                             TextFormField(
                               controller: _password,
                               obscureText: true,
-                              decoration: const InputDecoration(labelText: 'كلمة المرور', prefixIcon: Icon(Icons.lock_outline_rounded)),
-                              validator: (value) => value == null || value.isEmpty ? 'أدخل كلمة المرور' : null,
-                              onFieldSubmitted: (_) => _signIn(),
+                              autofillHints: _creatingAccount
+                                  ? const [AutofillHints.newPassword]
+                                  : const [AutofillHints.password],
+                              decoration: const InputDecoration(
+                                labelText: 'كلمة المرور',
+                                prefixIcon: Icon(Icons.lock_outline_rounded),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'أدخل كلمة المرور';
+                                }
+                                if (_creatingAccount && value.length < 6) {
+                                  return 'استخدم 6 أحرف أو أكثر';
+                                }
+                                return null;
+                              },
+                              onFieldSubmitted: (_) => _creatingAccount
+                                  ? FocusScope.of(context).nextFocus()
+                                  : _submit(),
                             ),
+                            if (_creatingAccount) ...[
+                              const SizedBox(height: 12),
+                              TextFormField(
+                                controller: _confirmPassword,
+                                obscureText: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'تأكيد كلمة المرور',
+                                  prefixIcon: Icon(Icons.lock_reset_rounded),
+                                ),
+                                validator: (value) => value != _password.text
+                                    ? 'كلمتا المرور غير متطابقتين'
+                                    : null,
+                                onFieldSubmitted: (_) => _submit(),
+                              ),
+                            ],
                             if (_error != null) ...[
                               const SizedBox(height: 12),
-                              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                              Text(
+                                _error!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
+                              ),
+                            ],
+                            if (_notice != null) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                _notice!,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
                             ],
                             const SizedBox(height: 20),
                             SizedBox(
                               width: double.infinity,
                               height: 52,
                               child: FilledButton.icon(
-                                onPressed: _busy ? null : _signIn,
-                                icon: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.login_rounded),
-                                label: const Text('دخول إلى الدفتر'),
+                                onPressed: _busy ? null : _submit,
+                                icon: _busy
+                                    ? const SizedBox.square(
+                                        dimension: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Icon(_creatingAccount
+                                        ? Icons.person_add_alt_1_rounded
+                                        : Icons.login_rounded),
+                                label: Text(_busy
+                                    ? 'جارٍ المعالجة…'
+                                    : _creatingAccount
+                                        ? 'إنشاء الحساب'
+                                        : 'تسجيل الدخول'),
                               ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextButton(
+                              onPressed: _busy ? null : _toggleAccountMode,
+                              child: Text(_creatingAccount
+                                  ? 'لديك حساب؟ سجّل الدخول'
+                                  : 'ليس لديك حساب؟ أنشئ حسابًا'),
                             ),
                           ],
                         ),
