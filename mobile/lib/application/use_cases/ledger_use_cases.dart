@@ -17,6 +17,27 @@ final class LedgerUseCases {
   final Uuid _uuid;
   final Random _random;
 
+  List<({Map<String, dynamic> product, num quantity})> _aggregateLines(
+    List<({Map<String, dynamic> product, num quantity})> lines,
+  ) {
+    final byProduct = <String, ({Map<String, dynamic> product, num quantity})>{};
+    for (final line in lines) {
+      if (line.quantity <= 0) {
+        throw const FormatException('Item quantity must be greater than zero.');
+      }
+      final id = line.product['id'];
+      if (id is! String || id.isEmpty) {
+        throw const FormatException('A selected item is missing its product ID.');
+      }
+      final existing = byProduct[id];
+      byProduct[id] = (
+        product: existing?.product ?? line.product,
+        quantity: (existing?.quantity ?? 0) + line.quantity,
+      );
+    }
+    return byProduct.values.toList(growable: false);
+  }
+
   Future<List<Map<String, dynamic>>> customers(String owner) async =>
       (await repository.list(owner, 'customers'))
           .where((row) => row['deleted'] != true)
@@ -149,7 +170,8 @@ final class LedgerUseCases {
         occurredAt: occurredAt,
       );
     }
-    for (final line in lines) {
+    final items = _aggregateLines(lines);
+    for (final line in items) {
       if (line.quantity <= 0 ||
           line.quantity > ((line.product['qty_on_hand'] as num?) ?? 0)) {
         throw FormatException('Insufficient stock for ${line.product['name']}.');
@@ -158,7 +180,7 @@ final class LedgerUseCases {
     final transactionId = _uuid.v4();
     final at = (occurredAt ?? DateTime.now()).toUtc().toIso8601String();
     final itemTotal = saleTotal([
-      for (final line in lines)
+      for (final line in items)
         (
           price: Money.fromDecimal(line.product['sale_price'] as num),
           quantity: line.quantity,
@@ -185,7 +207,7 @@ final class LedgerUseCases {
       (entity: 'transactions', row: transaction),
     ];
     final remoteLines = <Map<String, dynamic>>[];
-    for (final line in lines) {
+    for (final line in items) {
       final product = line.product;
       final quantity = line.quantity;
       localRows.add((entity: 'sale_items', row: {
@@ -432,7 +454,8 @@ final class LedgerUseCases {
     String note = '',
   }) async {
     if (lines.isEmpty) throw const FormatException('Add at least one item.');
-    for (final line in lines) {
+    final items = _aggregateLines(lines);
+    for (final line in items) {
       if (line.quantity <= 0 ||
           line.quantity > ((line.product['qty_on_hand'] as num?) ?? 0)) {
         throw FormatException('Insufficient stock for ${line.product['name']}.');
@@ -441,7 +464,7 @@ final class LedgerUseCases {
     final transactionId = _uuid.v4();
     final at = DateTime.now().toUtc().toIso8601String();
     final total = saleTotal([
-      for (final line in lines)
+      for (final line in items)
         (
           price: Money.fromDecimal(line.product['sale_price'] as num),
           quantity: line.quantity,
@@ -461,7 +484,7 @@ final class LedgerUseCases {
       (entity: 'transactions', row: transaction),
     ];
     final remoteLines = <Map<String, dynamic>>[];
-    for (final line in lines) {
+    for (final line in items) {
       final product = line.product;
       final quantity = line.quantity;
       final itemId = _uuid.v4();

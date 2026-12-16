@@ -1,40 +1,48 @@
 import 'dart:async';
-import 'dart:convert';
 
-import '../../infrastructure/local/local_database.dart';
-import '../../infrastructure/remote/supabase_gateway.dart';
+import 'package:flutter/foundation.dart';
 
-final class SyncService {
+import 'sync_ports.dart';
+
+final class SyncService extends ChangeNotifier {
   SyncService(this.local, this.remote);
 
-  final LocalDatabase local;
-  final SupabaseGateway remote;
+  final SyncLocalStore local;
+  final SyncRemoteGateway remote;
   Future<void>? _running;
   String? lastError;
+  bool isSyncing = false;
+  bool isSynchronized = false;
 
   Future<void> synchronize(String owner) async {
     if (_running case final running?) return running;
+    isSyncing = true;
+    isSynchronized = false;
+    lastError = null;
+    notifyListeners();
     final work = _synchronize(owner);
     _running = work;
     try {
       await work;
     } finally {
       if (identical(_running, work)) _running = null;
+      isSyncing = false;
+      notifyListeners();
     }
   }
 
   Future<void> _synchronize(String owner) async {
     try {
-      do {
+      while (true) {
         while (true) {
           final pending = await local.pending(owner);
           if (pending.isEmpty) break;
           final first = pending.first;
-          final payload = jsonDecode(first['payload']! as String)
-              as Map<String, dynamic>;
-          await remote.execute(first['operation']! as String, payload);
-          await local.removePending(first['sequence']! as int);
+          await remote.execute(first.operation, first.payload);
+          await local.removePending(owner, first.sequence);
         }
+
+        final snapshot = <String, List<Map<String, dynamic>>>{};
         for (final table in [
           'customers',
           'transactions',
@@ -46,19 +54,24 @@ final class SyncService {
           'store_settings',
         ]) {
           final values = await remote.pull(table, owner);
-          await local.replaceEntity(
-            owner,
-            table,
-            values.map((row) => {
-              ...row,
-              if (table == 'store_settings') 'id': owner,
-            }).toList(growable: false),
-          );
+          snapshot[table] = values
+              .map((row) => {
+                    ...row,
+                    if (table == 'store_settings') 'id': owner,
+                  })
+              .toList(growable: false);
         }
-      } while (await local.pendingCount(owner) > 0);
+
+        await local.replaceRemoteSnapshot(owner, snapshot);
+        if (await local.pendingCount(owner) == 0) {
+          isSynchronized = true;
+          break;
+        }
+      }
       lastError = null;
     } catch (error) {
       lastError = error.toString();
+      isSynchronized = false;
     }
   }
 

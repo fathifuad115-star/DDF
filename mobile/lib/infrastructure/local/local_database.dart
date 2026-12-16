@@ -5,7 +5,10 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-final class LocalDatabase {
+import '../../application/sync/sync_ports.dart';
+
+final class LocalDatabase implements SyncLocalStore {
+  static const _outboxVersionKey = '_daftari_outbox_version';
   Database? _database;
 
   Future<Database> get database async {
@@ -99,61 +102,134 @@ final class LocalDatabase {
         );
       }
       if (operation case final op?) {
+        final localRows = [
+          for (final item in rows)
+            {
+              'entity': item.entity,
+              'row': {...item.row, 'owner': owner},
+            },
+        ];
         await txn.insert('outbox', {
           'owner': owner,
           'operation': op.operation,
-          'payload': jsonEncode(op.payload),
+          'payload': jsonEncode({
+            _outboxVersionKey: 1,
+            'operation_payload': op.payload,
+            'local_rows': localRows,
+          }),
           'created_at': now,
         });
       }
     });
   }
 
-  Future<List<Map<String, dynamic>>> pending(String owner) async {
-    return (await (await database).query(
+  @override
+  Future<List<SyncOutboxOperation>> pending(String owner) async {
+    final rows = await (await database).query(
       'outbox',
       where: 'owner = ?',
       whereArgs: [owner],
       orderBy: 'sequence ASC',
-    )).toList(growable: false);
+    );
+    return rows.map((row) {
+      final stored = Map<String, dynamic>.from(
+        jsonDecode(row['payload']! as String) as Map,
+      );
+      final isEnvelope = stored[_outboxVersionKey] == 1 &&
+          stored['operation_payload'] is Map;
+      return SyncOutboxOperation(
+        sequence: row['sequence']! as int,
+        operation: row['operation']! as String,
+        payload: isEnvelope
+            ? Map<String, dynamic>.from(stored['operation_payload'] as Map)
+            : stored,
+      );
+    }).toList(growable: false);
   }
 
-  Future<void> removePending(int sequence) async {
+  @override
+  Future<void> removePending(String owner, int sequence) async {
     await (await database).delete(
       'outbox',
-      where: 'sequence = ?',
-      whereArgs: [sequence],
+      where: 'owner = ? AND sequence = ?',
+      whereArgs: [owner, sequence],
     );
   }
 
-  Future<void> replaceEntity(
+  @override
+  Future<void> replaceRemoteSnapshot(
     String owner,
-    String entity,
-    List<Map<String, dynamic>> values,
+    Map<String, List<Map<String, dynamic>>> entities,
   ) async {
     final db = await database;
     await db.transaction((txn) async {
-      await txn.delete(
-        'records',
-        where: 'owner = ? AND entity = ?',
-        whereArgs: [owner, entity],
-      );
-      final batch = txn.batch();
       final now = DateTime.now().toUtc().toIso8601String();
-      for (final value in values) {
-        final row = {...value, 'owner': owner};
-        batch.insert('records', {
-          'owner': owner,
-          'entity': entity,
-          'id': row['id'] as String,
-          'payload': jsonEncode(row),
-          'updated_at': now,
-        });
+      final pendingRows = await txn.query(
+        'outbox',
+        columns: ['payload'],
+        where: 'owner = ?',
+        whereArgs: [owner],
+        orderBy: 'sequence ASC',
+      );
+      final optimisticRows = <LocalSyncRow>[];
+      for (final pending in pendingRows) {
+        final stored = Map<String, dynamic>.from(
+          jsonDecode(pending['payload']! as String) as Map,
+        );
+        if (stored[_outboxVersionKey] != 1 || stored['local_rows'] is! List) {
+          continue;
+        }
+        for (final value in stored['local_rows'] as List<dynamic>) {
+          final item = Map<String, dynamic>.from(value as Map);
+          optimisticRows.add((
+            entity: item['entity']! as String,
+            row: Map<String, dynamic>.from(item['row']! as Map),
+          ));
+        }
       }
-      await batch.commit(noResult: true);
+
+      for (final entry in entities.entries) {
+        await txn.delete(
+          'records',
+          where: 'owner = ? AND entity = ?',
+          whereArgs: [owner, entry.key],
+        );
+        final batch = txn.batch();
+        for (final value in entry.value) {
+          final row = {...value, 'owner': owner};
+          batch.insert('records', {
+            'owner': owner,
+            'entity': entry.key,
+            'id': row['id'] as String,
+            'payload': jsonEncode(row),
+            'updated_at': now,
+          });
+        }
+        await batch.commit(noResult: true);
+      }
+
+      if (optimisticRows.isNotEmpty) {
+        final batch = txn.batch();
+        for (final item in optimisticRows) {
+          final row = {...item.row, 'owner': owner};
+          batch.insert(
+            'records',
+            {
+              'owner': owner,
+              'entity': item.entity,
+              'id': row['id'] as String,
+              'payload': jsonEncode(row),
+              'updated_at': now,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+        }
+        await batch.commit(noResult: true);
+      }
     });
   }
 
+  @override
   Future<int> pendingCount(String owner) async =>
       Sqflite.firstIntValue(await (await database).rawQuery(
         'SELECT COUNT(*) FROM outbox WHERE owner = ?',

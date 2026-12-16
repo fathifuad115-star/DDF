@@ -21,6 +21,19 @@ final class _SettingsScreenState extends State<SettingsScreen> {
 
   static const _colors = [0xff137c6e, 0xff3156a4, 0xff814aa1, 0xffb4642a, 0xff2e6c43, 0xff253348];
 
+  String get _syncDescription {
+    if (widget.controller.sync.lastError != null) {
+      return 'تعذر إكمال المزامنة. بياناتك المحلية محفوظة؛ تحقق من الاتصال ثم أعد المحاولة.';
+    }
+    if (widget.controller.sync.isSyncing) return 'جارٍ مزامنة البيانات.';
+    if (widget.controller.pending > 0) {
+      return '${widget.controller.pending} تغيير محفوظ على هذا الجهاز بانتظار الإرسال.';
+    }
+    return widget.controller.sync.isSynchronized
+        ? 'تمت مزامنة البيانات مع الحساب.'
+        : 'لم تكتمل المزامنة بعد.';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -104,7 +117,23 @@ final class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           OutlinedButton.icon(onPressed: _saving ? null : _chooseBackground, icon: const Icon(Icons.wallpaper_outlined), label: Text(_background == null ? 'اختيار صورة خلفية' : 'تغيير صورة الخلفية')),
         ]))),
-        Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.cloud_done_outlined)), title: const Text('الحساب والمزامنة'), subtitle: Text(Supabase.instance.client.auth.currentUser?.email ?? ''), trailing: IconButton(onPressed: widget.controller.synchronize, icon: const Icon(Icons.sync_rounded), tooltip: 'مزامنة الآن'))),
+        Card(child: ListTile(
+          isThreeLine: true,
+          leading: CircleAvatar(
+            child: Icon(widget.controller.sync.lastError == null
+                ? Icons.cloud_done_outlined
+                : Icons.cloud_off_rounded),
+          ),
+          title: const Text('الحساب والمزامنة'),
+          subtitle: Text(
+            '${Supabase.instance.client.auth.currentUser?.email ?? ''}\n$_syncDescription',
+          ),
+          trailing: IconButton(
+            onPressed: widget.controller.synchronize,
+            icon: const Icon(Icons.sync_rounded),
+            tooltip: 'مزامنة الآن',
+          ),
+        )),
         Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.system_update_alt_rounded)), title: const Text('تحديث التطبيق'), subtitle: const Text('فتح صفحة الإصدارات الجديدة.'), trailing: IconButton(onPressed: _updates, icon: const Icon(Icons.open_in_new_rounded), tooltip: 'فحص التحديثات'))),
         if (widget.controller.pending > 0) Card(child: ListTile(leading: const Icon(Icons.cloud_upload_outlined), title: Text('${widget.controller.pending} تغيير بانتظار المزامنة'), subtitle: const Text('بياناتك محفوظة محليًا على هذا الجهاز.'))),
         const SizedBox(height: 8),

@@ -14,6 +14,7 @@ final class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final lowStock = controller.products.where((product) =>
         (product['qty_on_hand'] as num? ?? 0) <= (product['reorder_level'] as num? ?? 0));
+    final syncFailed = controller.sync.lastError != null;
     return RefreshIndicator(
       onRefresh: controller.synchronize,
       child: CustomScrollView(
@@ -64,12 +65,50 @@ final class DashboardScreen extends StatelessWidget {
                       ),
                     )),
               const SizedBox(height: 18),
-              _SectionTitle(title: 'مزامنة الدفتر', trailing: controller.pending == 0 ? 'محدّث' : '${controller.pending} معلّق'),
+              _SectionTitle(
+                title: 'مزامنة الدفتر',
+                trailing: syncFailed
+                    ? 'تعذرت'
+                    : controller.sync.isSyncing
+                        ? 'جارٍ التحديث'
+                        : controller.pending > 0
+                            ? '${controller.pending} معلّق'
+                            : controller.sync.isSynchronized
+                                ? 'محدّث'
+                                : 'لم يكتمل',
+              ),
               const SizedBox(height: 8),
               Card(child: ListTile(
-                leading: Icon(controller.pending == 0 ? Icons.cloud_done_rounded : Icons.cloud_sync_rounded, color: Theme.of(context).colorScheme.primary),
-                title: Text(controller.pending == 0 ? 'كل التغييرات محفوظة' : 'التغييرات محفوظة على الجهاز'),
-                subtitle: Text(controller.pending == 0 ? 'اسحب الشاشة للأسفل للتحديث.' : 'ستُرسل تلقائيًا عند عودة الاتصال.'),
+                leading: Icon(
+                  syncFailed
+                      ? Icons.cloud_off_rounded
+                      : controller.sync.isSyncing || controller.pending > 0
+                          ? Icons.cloud_sync_rounded
+                          : Icons.cloud_done_rounded,
+                  color: syncFailed
+                      ? Theme.of(context).colorScheme.error
+                      : Theme.of(context).colorScheme.primary,
+                ),
+                title: Text(
+                  syncFailed
+                      ? 'تعذرت مزامنة الدفتر'
+                      : controller.sync.isSyncing
+                          ? 'جارٍ مزامنة الدفتر'
+                          : controller.pending > 0
+                              ? 'التغييرات محفوظة على الجهاز'
+                              : controller.sync.isSynchronized
+                                  ? 'كل التغييرات متزامنة'
+                                  : 'جارٍ التحقق من المزامنة',
+                ),
+                subtitle: Text(
+                  syncFailed
+                      ? 'بياناتك المحلية محفوظة. تحقق من الاتصال ثم أعد المزامنة.'
+                      : controller.sync.isSyncing
+                          ? 'جارٍ الاتصال وتحديث البيانات.'
+                          : controller.pending > 0
+                              ? 'ستُرسل تلقائيًا عند عودة الاتصال.'
+                              : 'اسحب الشاشة للأسفل للتحديث.',
+                ),
                 trailing: IconButton(onPressed: controller.synchronize, icon: const Icon(Icons.sync_rounded), tooltip: 'مزامنة'),
               )),
             ]),

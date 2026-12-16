@@ -103,6 +103,75 @@ void main() {
     expect(repository.operations.single.operation, 'create_customer_debt');
   });
 
+  test('itemized debt aggregates repeated product lines before updating local stock', () async {
+    final product = {
+      'id': 'product-1',
+      'name': 'Rice',
+      'qty_on_hand': 6,
+      'sale_price': 2.50,
+      'cost_price': 1.25,
+    };
+
+    await useCases.recordDebtWithItems(
+      owner: 'owner-1',
+      customerId: 'customer-1',
+      additionalAmount: Money.parse('1'),
+      lines: [
+        (product: product, quantity: 2),
+        (product: product, quantity: 1),
+      ],
+    );
+
+    expect((await repository.list('owner-1', 'products')).single['qty_on_hand'], 3);
+    expect((await repository.list('owner-1', 'transactions')).single['amount'], 8.5);
+    expect((await repository.list('owner-1', 'sale_items')).single['quantity'], 3);
+    expect((await repository.list('owner-1', 'inventory_movements')).single['quantity'], 3);
+    expect(
+      repository.operations.single.payload['p_items'],
+      [{'product_id': 'product-1', 'quantity': 3}],
+    );
+  });
+
+  test('customer sale aggregates repeated product lines and rejects aggregate overselling', () async {
+    final product = {
+      'id': 'product-1',
+      'name': 'Rice',
+      'qty_on_hand': 6,
+      'sale_price': 2.50,
+      'cost_price': 1.25,
+    };
+
+    await useCases.sellToCustomer(
+      owner: 'owner-1',
+      customerId: 'customer-1',
+      lines: [
+        (product: product, quantity: 2),
+        (product: product, quantity: 2),
+      ],
+    );
+
+    expect((await repository.list('owner-1', 'products')).single['qty_on_hand'], 2);
+    expect((await repository.list('owner-1', 'transactions')).single['amount'], 10);
+    expect((await repository.list('owner-1', 'sale_items')).single['quantity'], 4);
+    expect((await repository.list('owner-1', 'inventory_movements')).single['quantity'], 4);
+    expect(repository.operations.single.payload['p_items'], [
+      {'product_id': 'product-1', 'quantity': 4},
+    ]);
+
+    await expectLater(
+      useCases.sellToCustomer(
+        owner: 'owner-1',
+        customerId: 'customer-1',
+        lines: [
+          (product: {...product, 'qty_on_hand': 3}, quantity: 2),
+          (product: {...product, 'qty_on_hand': 3}, quantity: 2),
+        ],
+      ),
+      throwsFormatException,
+    );
+    expect(repository.operations, hasLength(1));
+  });
+
   test('sale exceeding locally available stock fails without writing', () async {
     await expectLater(
       useCases.sellToCustomer(

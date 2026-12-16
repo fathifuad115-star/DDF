@@ -2,11 +2,14 @@ import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-final class SupabaseGateway {
+import '../../application/sync/sync_ports.dart';
+
+final class SupabaseGateway implements SyncRemoteGateway {
   SupabaseGateway(this.client);
 
   final SupabaseClient client;
 
+  @override
   Future<void> execute(String operation, Map<String, dynamic> payload) async {
     switch (operation) {
       case 'upsert_customer':
@@ -42,6 +45,7 @@ final class SupabaseGateway {
     }
   }
 
+  @override
   Future<List<Map<String, dynamic>>> pull(String table, String owner) async {
     final result = <Map<String, dynamic>>[];
     for (var offset = 0; ; offset += 1000) {

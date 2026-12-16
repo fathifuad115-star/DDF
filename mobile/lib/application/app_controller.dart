@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../domain/entities/ledger_calculator.dart';
@@ -12,7 +14,10 @@ final class AppController extends ChangeNotifier {
     required this.repository,
     required this.useCases,
     required this.sync,
-  });
+  }) {
+    _syncStateListener = _handleSyncStateChange;
+    sync.addListener(_syncStateListener);
+  }
 
   final String owner;
   final LedgerRepository repository;
@@ -29,6 +34,51 @@ final class AppController extends ChangeNotifier {
   Map<String, dynamic> settings = {};
   int pending = 0;
   bool loading = false;
+  bool _disposed = false;
+  Future<void>? _syncRefresh;
+  late final VoidCallback _syncStateListener;
+
+  void _handleSyncStateChange() {
+    if (_disposed) return;
+    if (!sync.isSyncing && sync.isSynchronized && !loading) {
+      unawaited(_refreshAfterSync());
+      return;
+    }
+    notifyListeners();
+    unawaited(_refreshPendingCount());
+  }
+
+  Future<void> _refreshAfterSync() async {
+    if (_syncRefresh case final refresh?) {
+      await refresh;
+      return;
+    }
+    final refresh = reload();
+    _syncRefresh = refresh;
+    try {
+      await refresh;
+    } finally {
+      if (identical(_syncRefresh, refresh)) _syncRefresh = null;
+    }
+  }
+
+  Future<void> _refreshPendingCount() async {
+    try {
+      final current = await repository.pendingCount(owner);
+      if (_disposed) return;
+      pending = current;
+      notifyListeners();
+    } catch (_) {
+      // Keep the last known count if the local database is temporarily unavailable.
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    sync.removeListener(_syncStateListener);
+    super.dispose();
+  }
 
   int get brandColorValue {
     final raw = settings['brand_color'] as String?;
@@ -69,7 +119,12 @@ final class AppController extends ChangeNotifier {
 
   Future<void> synchronize() async {
     await repository.synchronize(owner);
-    await reload();
+    if (_disposed) return;
+    if (sync.isSynchronized) {
+      await _refreshAfterSync();
+    } else {
+      await _refreshPendingCount();
+    }
   }
 
   Money balanceFor(Map<String, dynamic> customer) => customerBalance(
