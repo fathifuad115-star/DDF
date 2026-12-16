@@ -1,17 +1,17 @@
 <div align="center">
-  <img src="daftari/docs/icon-512.png" alt="Daftari app icon" width="112" height="112">
-  <h1>Daftari</h1>
+  <img src="daftari/docs/icon-512.png" alt="RASEED app icon" width="112" height="112">
+  <h1>RASEED | رصيد</h1>
   <p><strong>The shop ledger that connects every sale to the bigger picture.</strong></p>
   <p>Customer accounts&nbsp; · &nbsp;Products&nbsp; · &nbsp;Cash flow</p>
   <p>
-    <a href="https://fathifuad115-star.github.io/DDF/">Open Daftari</a>
+    <a href="https://fathifuad115-star.github.io/DDF/">Open RASEED</a>
     &nbsp;·&nbsp;
     <a href="https://github.com/fathifuad115-star/DDF/releases/latest">Download the latest app</a>
   </p>
   <p>
     <a href="https://github.com/fathifuad115-star/DDF/actions/workflows/checks.yml"><img alt="Web checks" src="https://github.com/fathifuad115-star/DDF/actions/workflows/checks.yml/badge.svg"></a>
     <a href="https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml"><img alt="Android build" src="https://github.com/fathifuad115-star/DDF/actions/workflows/mobile.yml/badge.svg"></a>
-    <img alt="Flutter" src="https://img.shields.io/badge/Flutter-Android-0f766e?logo=flutter&logoColor=white">
+    <img alt="Flutter" src="https://img.shields.io/badge/Flutter-Android-0b1220?logo=flutter&logoColor=white">
   </p>
   <p><strong>Made with</strong></p>
   <p>
@@ -23,7 +23,7 @@
   </p>
 </div>
 
-Daftari brings customer balances, product sales, stock, and daily shop finances into one place. When an item is sold to a customer, it appears on that customer's account and leaves inventory. The dashboard then reflects the cash, stock, and receivables that make up the shop's working capital.
+RASEED brings customer balances, product sales, stock, and daily shop finances into one place. When an item is sold to a customer, it appears on that customer's account and leaves inventory. The dashboard then reflects the cash, stock, and receivables that make up the shop's working capital.
 
 The project includes an Arabic, right-to-left Flutter app for Android and Windows, plus an installable web app. The native apps save changes locally first and sync them with Supabase when a connection is available.
 
@@ -124,7 +124,7 @@ flowchart TD
 │   ├── lib/infrastructure/          SQLite and Supabase adapters
 │   ├── lib/presentation/            Screens and PDF reports
 │   └── test/                        Domain and use-case tests
-├── daftari/                        Existing web app
+├── daftari/                        RASEED PWA
 │   ├── docs/src/                    Domain, application, data, and UI
 │   ├── sql/                         Database schema and migrations
 │   └── tests/                       Web checks
@@ -140,7 +140,7 @@ flowchart TD
 ## Get the Windows desktop app
 
 1. Open [the latest release](https://github.com/fathifuad115-star/DDF/releases/latest).
-2. Download `daftari-windows.zip`, extract it, and launch `daftari_mobile.exe`.
+2. Download `raseed-windows.zip`, extract it, and launch `raseed.exe`.
 
 The Windows app keeps its offline database in the current Windows user's application data folder and syncs with Supabase when online.
 
@@ -196,11 +196,11 @@ To open the PWA locally, serve `daftari/docs` over `localhost` or HTTPS. Browser
 ## Build and deployment
 
 - **Checks** runs the web architecture test on pushes and pull requests.
-- **Flutter Android** formats and analyzes Dart, runs Flutter tests, builds a release APK, and publishes it as a downloadable artifact.
+- **Flutter Android and Windows** format and analyze Dart, run Flutter tests, build both apps, and publish downloadable artifacts.
 - **GitHub Pages** serves the repository root; [`index.html`](index.html) forwards visitors to the PWA in `daftari/docs`.
 
 ---
 
 <div align="center">
-  <sub>Daftari · Customer accounts and shop operations, in one ledger.</sub>
+  <sub>RASEED · Customer accounts and shop operations, in one ledger.</sub>
 </div>

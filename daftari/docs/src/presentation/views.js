@@ -53,7 +53,7 @@ export const voidDialog = t => `<dialog class="app-dialog"><form data-f="void" d
 
 export const report = d => {
   const list = ranking(d.customers, d.transactions).filter(r => r.balance.positive), total = list.reduce((s, r) => s.plus(r.balance), Money.of(0));
-  return `<div class="row"><img src="icon-192.png" alt="شعار المحل" width="56" height="56"><div class="grow"><h2>${SHOP}</h2><small class="muted">تقرير الديون — ${day(Date.now())}</small></div></div>
+  return `<div class="row"><img src="icon-192.png" alt="شعار رصيد" width="56" height="56"><div class="grow"><small class="eyebrow">RASEED | رصيد</small><h2>${SHOP}</h2><small class="muted">تقرير الديون — ${day(Date.now())}</small></div></div>
   <label class="search-field noprint">${icon('search')}<input id="q" type="search" placeholder="تصفية بالاسم" aria-label="تصفية التقرير بالاسم"></label>
   <div class="table-wrap"><table><thead><tr><th>#</th><th>الزبون</th><th>الدين ₪</th></tr></thead><tbody>${list.map(({ customer: c, balance: b }, i) => `<tr data-q="${esc(c.name)}"><td>${i + 1}</td><td>${esc(c.name)}</td><td>${b}</td></tr>`).join('')}
   <tr class="sum"><th colspan="2">الإجمالي العام</th><th>${total}</th></tr></tbody></table></div><button class="btn red noprint" data-print>${icon('print')}<span>طباعة تقرير A4</span></button>`;
@@ -63,7 +63,7 @@ export const shared = data => data === undefined ? '<p class="card">جارٍ ا�
   ? `<section class="statement-head"><img class="statement-logo" src="icon-192.png" alt=""><span class="eyebrow">كشف حساب إلكتروني</span><h1>${SHOP}</h1><p class="muted">حساب الزبون</p><h2>${esc(data.customer.name)}</h2><div class="balance-label">الرصيد الحالي</div><div class="big">${ils(balanceOf(data.customer, data.transactions))}</div><small class="muted">آخر تحديث: ${new Date().toLocaleString('ar-PS-u-nu-latn')}</small></section>
   <section class="statement-body"><h2>سجل الحركات</h2>${data.transactions.length ? `<ul class="list">${rows(data.customer, data.transactions)}</ul>` : '<p class="empty-state">لا توجد حركات مسجلة حتى الآن.</p>'}<button class="btn noprint" data-print>${icon('print')}<span>طباعة أو حفظ PDF</span></button><p class="privacy-note">هذا الكشف خاص بك. لا تشارك الرابط مع غيرك.</p></section>` : '<section class="card unavailable"><h1>تعذّر فتح الكشف</h1><p>قد يكون الرابط غير صالح أو أُلغي، أو لا يوجد اتصال بالإنترنت.</p><button class="ghost" data-retry-share>إعادة المحاولة</button></section>';
 
-export const login = err => `<section class="hero"><img class="logo" src="icon-192.png" alt="شعار المحل"><h1>دفتري</h1><p class="muted">${SHOP}</p>
+export const login = err => `<section class="hero"><img class="logo" src="icon-192.png" alt="شعار رصيد"><h1>RASEED | رصيد</h1><p class="muted">${SHOP}</p>
   <form data-f="login"><label class="sr-only" for="login-email">البريد الإلكتروني</label><input id="login-email" name="user" type="email" placeholder="البريد الإلكتروني" autocomplete="username" inputmode="email" required><input name="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" required><button class="btn red">دخول</button></form><p class="red" role="alert">${esc(err)}</p><small class="muted">استخدم البريد وكلمة المرور اللذين أُنشئ بهما حساب Supabase.</small></section>`;
 
 export const shell = (body, { online, pending, last, error, view = '' }) => `<header class="status noprint"><span class="chip ${online ? 'mint' : 'red'}"><i class="connection-dot"></i>${online ? 'متصل' : 'بدون إنترنت'}</span>

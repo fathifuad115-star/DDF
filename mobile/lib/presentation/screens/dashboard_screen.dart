@@ -36,7 +36,7 @@ final class DashboardScreen extends StatelessWidget {
               _CapitalCard(controller: controller),
               const SizedBox(height: 14),
               Row(children: [
-                Expanded(child: _MetricCard(title: 'السيولة النقدية', amount: controller.cashBalance, icon: Icons.account_balance_wallet_rounded, color: const Color(0xff16856f))),
+                Expanded(child: _MetricCard(title: 'السيولة النقدية', amount: controller.cashBalance, icon: Icons.account_balance_wallet_rounded, color: const Color(0xffd99b24))),
                 const SizedBox(width: 10),
                 Expanded(child: _MetricCard(title: 'قيمة المخزون', amount: controller.inventoryValue, icon: Icons.inventory_2_rounded, color: const Color(0xff536cce))),
               ]),

@@ -32,6 +32,8 @@ jobs:
         run: |
           flutter create --platforms=android --org com.daftar --project-name daftari_mobile "$RUNNER_TEMP/flutter_shell"
           cp -R "$RUNNER_TEMP/flutter_shell/android" mobile/android
+      - name: Apply RASEED Android display label
+        run: node mobile/tooling/set_native_branding.mjs android
       - uses: gradle/actions/setup-gradle@v6
       - name: Resolve packages
         working-directory: mobile
@@ -66,7 +68,7 @@ jobs:
           exit 1
       - uses: actions/upload-artifact@v4
         with:
-          name: daftari-android-apk
+          name: raseed-android-apk
           path: mobile/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
@@ -85,6 +87,8 @@ jobs:
           flutter create --platforms=android,windows --org com.daftar --project-name daftari_mobile "$env:RUNNER_TEMP\flutter_shell"
           Copy-Item -Recurse "$env:RUNNER_TEMP\flutter_shell\windows" mobile\windows
           Copy-Item -Recurse "$env:RUNNER_TEMP\flutter_shell\android" mobile\android
+      - name: Apply RASEED Windows display labels
+        run: node mobile/tooling/set_native_branding.mjs windows
       - name: Resolve packages
         working-directory: mobile
         run: flutter pub get
@@ -104,7 +108,7 @@ jobs:
         run: flutter build windows --release
       - uses: actions/upload-artifact@v4
         with:
-          name: daftari-windows-desktop
+          name: raseed-windows-desktop
           path: mobile/build/windows/x64/runner/Release/**
           if-no-files-found: error
           retention-days: 30
@@ -116,18 +120,18 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: daftari-android-apk
+          name: raseed-android-apk
           path: release/android
       - uses: actions/download-artifact@v4
         with:
-          name: daftari-windows-desktop
+          name: raseed-windows-desktop
           path: release/windows
       - name: Package Windows desktop
-        run: cd release && zip -r daftari-windows.zip windows
+        run: cd release && zip -r raseed-windows.zip windows
       - name: Publish stable release downloads
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
           files: |
             release/android/app-release.apk
-            release/daftari-windows.zip
+            release/raseed-windows.zip

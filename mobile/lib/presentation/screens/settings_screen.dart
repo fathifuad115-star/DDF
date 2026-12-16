@@ -20,7 +20,16 @@ final class _SettingsScreenState extends State<SettingsScreen> {
   bool _signingOut = false;
   String? _background;
 
-  static const _colors = [0xff137c6e, 0xff3156a4, 0xff814aa1, 0xffb4642a, 0xff2e6c43, 0xff253348];
+  static const _colors = [
+    0xff0b1220,
+    0xffe7ac38,
+    0xff137c6e,
+    0xff3156a4,
+    0xff814aa1,
+    0xffb4642a,
+    0xff2e6c43,
+    0xff253348,
+  ];
 
   String get _syncDescription {
     if (widget.controller.sync.lastError != null) {

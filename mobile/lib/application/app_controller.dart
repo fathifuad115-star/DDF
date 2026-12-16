@@ -82,9 +82,9 @@ final class AppController extends ChangeNotifier {
 
   int get brandColorValue {
     final raw = settings['brand_color'] as String?;
-    if (raw == null) return 0xff137c6e;
+    if (raw == null || raw.toLowerCase() == 'ff137c6e') return 0xff0b1220;
     final value = int.tryParse(raw, radix: 16);
-    return value ?? 0xff137c6e;
+    return value ?? 0xff0b1220;
   }
 
   Future<void> initialize() async {
@@ -110,7 +110,7 @@ final class AppController extends ChangeNotifier {
             'id': owner,
             'owner': owner,
             'store_name': 'دكانة أبو فتحي',
-            'brand_color': 'ff137c6e',
+            'brand_color': 'ff0b1220',
           }
         : saved.first;
     pending = await repository.pendingCount(owner);

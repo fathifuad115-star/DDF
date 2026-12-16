@@ -627,7 +627,7 @@ final class LedgerUseCases {
     final row = {
       'id': owner,
       'owner': owner,
-      'store_name': storeName.trim().isEmpty ? 'Daftari' : storeName.trim(),
+      'store_name': storeName.trim().isEmpty ? 'RASEED' : storeName.trim(),
       'background_url': backgroundUrl,
       'brand_color': brandColor.toRadixString(16).padLeft(8, '0'),
     };

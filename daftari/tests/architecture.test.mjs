@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { Money } from '../docs/src/domain/money.js';
 import { balanceOf, ranking } from '../docs/src/domain/ledger.js';
 import { AppState, createUseCases } from '../docs/src/application/useCases.js';
@@ -124,4 +125,15 @@ test('الواجهة: كل الشاشات تُرسم ولا تسمح بحقن HT
   assert.match(v.customer(c, d), /data-del=/);
   assert.match(v.editDialog(c), /data-f="edit"/);
   assert.match(v.deleteDialog(c), /data-f="delete"/);
+});
+
+test('PWA: اسم RASEED وأيقونات التثبيت متوفرة', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../docs/manifest.webmanifest', import.meta.url)));
+  assert.equal(manifest.name, 'RASEED');
+  assert.equal(manifest.short_name, 'رصيد');
+  for (const icon of manifest.icons) {
+    assert.ok(existsSync(new URL(`../docs/${icon.src}`, import.meta.url)));
+  }
+  assert.ok(existsSync(new URL('../docs/favicon.ico', import.meta.url)));
+  assert.ok(existsSync(new URL('../docs/apple-touch-icon.png', import.meta.url)));
 });

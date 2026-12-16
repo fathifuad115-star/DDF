@@ -27,11 +27,11 @@ final class DaftariApp extends StatelessWidget {
           final user = Supabase.instance.client.auth.currentUser;
           return MaterialApp(
             debugShowCheckedModeBanner: false,
-            title: 'Daftari',
+            title: 'RASEED',
             theme: ThemeData(
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xff137c6e),
+                seedColor: const Color(0xff0b1220),
                 brightness: Brightness.light,
               ),
               scaffoldBackgroundColor: const Color(0xfff4f7f6),
@@ -177,14 +177,14 @@ final class _LoginScreenState extends State<LoginScreen> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(24),
                               child: Image.asset(
-                                'assets/brand/daftari-logo.png',
+                                'assets/brand/raseed-logo.png',
                                 width: 88,
                                 height: 88,
                                 fit: BoxFit.cover,
                               ),
                             ),
                             const SizedBox(height: 18),
-                            Text('دفتر فتحي', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                            Text('RASEED | رصيد', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                             const SizedBox(height: 6),
                             Text('دفتر الزبائن والمخزون', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.blueGrey)),
                             const SizedBox(height: 8),

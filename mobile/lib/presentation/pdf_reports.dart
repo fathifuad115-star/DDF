@@ -47,7 +47,7 @@ final class PdfReports {
       tableRows: lines,
     );
     await Printing.layoutPdf(
-      name: 'daftari-customer-statement.pdf',
+      name: 'raseed-customer-statement.pdf',
       onLayout: (_) => document.save(),
     );
   }
@@ -64,7 +64,7 @@ final class PdfReports {
         .toList();
     final document = _document(
       title: 'Daily Business Report',
-      subtitle: '${controller.settings['store_name'] ?? 'Daftari'}  ·  ${DateTime.now().toLocal().toString().split('.').first}',
+      subtitle: '${controller.settings['store_name'] ?? 'RASEED'}  ·  ${DateTime.now().toLocal().toString().split('.').first}',
       summary: [
         ('Working capital', controller.workingCapital.format()),
         ('Cash available', controller.cashBalance.format()),
@@ -77,7 +77,7 @@ final class PdfReports {
       tableRows: lowStock.isEmpty ? const [['No items need restocking', '—', '—']] : lowStock,
     );
     await Printing.layoutPdf(
-      name: 'daftari-daily-report.pdf',
+      name: 'raseed-daily-report.pdf',
       onLayout: (_) => document.save(),
     );
   }
@@ -96,10 +96,10 @@ final class PdfReports {
       footer: (context) => pw.Container(
         alignment: pw.Alignment.center,
         margin: const pw.EdgeInsets.only(top: 16),
-        child: pw.Text('Daftari  ·  ${context.pageNumber}', style: const pw.TextStyle(color: PdfColors.grey600, fontSize: 9)),
+        child: pw.Text('RASEED  ·  ${context.pageNumber}', style: const pw.TextStyle(color: PdfColors.grey600, fontSize: 9)),
       ),
       build: (context) => [
-        pw.Text(title, style: pw.TextStyle(fontSize: 23, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#137C6E'))),
+        pw.Text(title, style: pw.TextStyle(fontSize: 23, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0B1220'))),
         pw.SizedBox(height: 5),
         pw.Text(subtitle, style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
         pw.SizedBox(height: 18),
@@ -108,7 +108,7 @@ final class PdfReports {
             pw.Container(
               width: 245,
               padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(color: PdfColor.fromHex('#F0F6F4'), borderRadius: pw.BorderRadius.circular(8)),
+              decoration: pw.BoxDecoration(color: PdfColor.fromHex('#FFF5DD'), borderRadius: pw.BorderRadius.circular(8)),
               child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                 pw.Text(label, style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
                 pw.SizedBox(height: 4),
@@ -121,7 +121,7 @@ final class PdfReports {
           headers: tableHeaders,
           data: tableRows,
           headerStyle: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold),
-          headerDecoration: pw.BoxDecoration(color: PdfColor.fromHex('#137C6E')),
+          headerDecoration: pw.BoxDecoration(color: PdfColor.fromHex('#0B1220')),
           cellStyle: const pw.TextStyle(fontSize: 9),
           cellPadding: const pw.EdgeInsets.symmetric(horizontal: 7, vertical: 6),
           border: pw.TableBorder.all(color: PdfColors.grey300, width: .5),

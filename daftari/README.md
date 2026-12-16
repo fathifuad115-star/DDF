@@ -1,4 +1,4 @@
-# Daftari application
+# RASEED | رصيد
 
 Arabic RTL PWA for customer balances, debts, payments, and shareable statements.
 

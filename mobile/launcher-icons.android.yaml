@@ -1,6 +1,6 @@
 flutter_launcher_icons:
   android: true
   image_path: ../daftari/docs/icon-512.png
-  adaptive_icon_background: '#05070d'
+  adaptive_icon_background: '#0b1220'
   adaptive_icon_foreground: ../daftari/docs/icon-maskable-512.png
   min_sdk_android: 21
