@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/app_controller.dart';
 import '../../domain/entities/money.dart';
+import '../ui_error_message.dart';
 
 final class ExpenseScreen extends StatefulWidget {
   const ExpenseScreen({required this.controller, super.key});
@@ -31,7 +32,7 @@ final class _ExpenseScreenState extends State<ExpenseScreen> {
     try {
       await widget.controller.useCases.addExpense(owner: widget.controller.owner, title: title.text, category: category.text, amount: Money.parse(amount.text));
       await widget.controller.reload();
-    } catch (error) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', '')))); }
+    } catch (error) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiErrorMessage(error)))); }
   }
 
   @override

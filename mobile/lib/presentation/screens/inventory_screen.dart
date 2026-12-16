@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../application/app_controller.dart';
 import '../../domain/entities/money.dart';
+import '../ui_error_message.dart';
 
 final class InventoryScreen extends StatefulWidget {
   const InventoryScreen({required this.controller, super.key});
@@ -158,4 +159,4 @@ final class _ProductCard extends StatelessWidget {
   }
 }
 
-void _show(BuildContext context, Object error) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', ''))));
+void _show(BuildContext context, Object error) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiErrorMessage(error))));

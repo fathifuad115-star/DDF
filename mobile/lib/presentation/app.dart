@@ -252,6 +252,7 @@ final class _UserShellState extends State<UserShell> {
   late final AppController _controller;
   late final Timer _timer;
   int _index = 0;
+  bool _startupFailed = false;
 
   @override
   void initState() {
@@ -262,8 +263,21 @@ final class _UserShellState extends State<UserShell> {
       useCases: LedgerUseCases(widget.repository),
       sync: widget.sync,
     );
-    unawaited(_controller.initialize());
+    unawaited(_initialize());
     _timer = widget.sync.startPeriodic(widget.userId);
+  }
+
+  Future<void> _initialize() async {
+    try {
+      await _controller.initialize();
+    } catch (_) {
+      if (mounted) setState(() => _startupFailed = true);
+    }
+  }
+
+  Future<void> _retryInitialization() async {
+    setState(() => _startupFailed = false);
+    await _initialize();
   }
 
   @override
@@ -299,11 +313,42 @@ final class _UserShellState extends State<UserShell> {
                   bottom: false,
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final wide = constraints.maxWidth >= 900;
-                      final content = IndexedStack(
-                        index: _index,
-                        children: pages,
-                      );
+                      final wide = constraints.maxWidth >= 720;
+                      final content = _startupFailed
+                          ? Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.cloud_off_outlined, size: 40),
+                                    const SizedBox(height: 12),
+                                    const Text(
+                                      'تعذر تحميل بيانات الدفتر. تحقق من الاتصال ثم أعد المحاولة.',
+                                      textAlign: TextAlign.center,
+                                    ),
+                                    const SizedBox(height: 12),
+                                    FilledButton.icon(
+                                      onPressed: _retryInitialization,
+                                      icon: const Icon(Icons.refresh_rounded),
+                                      label: const Text('إعادة المحاولة'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            )
+                          : _controller.loading
+                          ? const Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CircularProgressIndicator(),
+                                  SizedBox(height: 14),
+                                  Text('جارٍ تحميل بيانات الدفتر…'),
+                                ],
+                              ),
+                            )
+                          : IndexedStack(index: _index, children: pages);
                       if (!wide) return content;
                       return Row(
                         children: [
@@ -346,7 +391,7 @@ final class _UserShellState extends State<UserShell> {
                     },
                   ),
                 ),
-                bottomNavigationBar: MediaQuery.sizeOf(context).width >= 900
+                bottomNavigationBar: MediaQuery.sizeOf(context).width >= 720
                     ? null
                     : NavigationBar(
                         selectedIndex: _index,

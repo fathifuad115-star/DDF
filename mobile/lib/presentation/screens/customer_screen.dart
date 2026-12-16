@@ -6,6 +6,7 @@ import '../../application/app_controller.dart';
 import '../../domain/entities/ledger_calculator.dart';
 import '../../domain/entities/money.dart';
 import '../pdf_reports.dart';
+import '../ui_error_message.dart';
 
 final class CustomerScreen extends StatefulWidget {
   const CustomerScreen({required this.controller, super.key});
@@ -546,5 +547,5 @@ String _dateOnly(DateTime date) =>
     '${date.year}/${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}';
 
 void _showError(BuildContext context, Object error) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', ''))));
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiErrorMessage(error))));
 }

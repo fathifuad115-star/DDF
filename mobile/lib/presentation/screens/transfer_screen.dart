@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/app_controller.dart';
 import '../../domain/entities/money.dart';
+import '../ui_error_message.dart';
 
 final class TransferScreen extends StatefulWidget {
   const TransferScreen({required this.controller, super.key});
@@ -69,4 +70,4 @@ final class _TransferScreenState extends State<TransferScreen> {
   }
 }
 
-void _error(BuildContext context, Object error) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', ''))));
+void _error(BuildContext context, Object error) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiErrorMessage(error))));

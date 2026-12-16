@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../application/app_controller.dart';
+import '../ui_error_message.dart';
 
 final class SettingsScreen extends StatefulWidget {
   const SettingsScreen({required this.controller, super.key});
@@ -54,7 +55,7 @@ final class _SettingsScreenState extends State<SettingsScreen> {
       _background = await widget.controller.uploadImage('${widget.controller.owner}-background', image.path);
       if (mounted) setState(() {});
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر رفع الصورة: $error')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر رفع الصورة. تحقق من الاتصال والصورة ثم حاول مرة أخرى.')));
     } finally { if (mounted) setState(() => _saving = false); }
   }
 
@@ -70,7 +71,7 @@ final class _SettingsScreenState extends State<SettingsScreen> {
       await widget.controller.reload();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم حفظ إعدادات المحل.')));
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().replaceFirst('FormatException: ', ''))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiErrorMessage(error))));
     } finally { if (mounted) setState(() => _saving = false); }
   }
 
