@@ -16,6 +16,7 @@ final class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _storeName;
   late int _color;
   bool _saving = false;
+  bool _signingOut = false;
   String? _background;
 
   static const _colors = [0xff137c6e, 0xff3156a4, 0xff814aa1, 0xffb4642a, 0xff2e6c43, 0xff253348];
@@ -67,6 +68,22 @@ final class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _signOut() async {
+    if (_signingOut) return;
+    setState(() => _signingOut = true);
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّر تسجيل الخروج. تحقق من الاتصال ثم أعد المحاولة.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(18, 18, 18, 110), children: [
         Text('الإعدادات', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w900)),
@@ -93,6 +110,15 @@ final class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 8),
         SizedBox(height: 52, child: FilledButton.icon(onPressed: _saving ? null : _save, icon: _saving ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.save_outlined), label: const Text('حفظ الإعدادات'))),
         const SizedBox(height: 10),
-        OutlinedButton.icon(onPressed: () => Supabase.instance.client.auth.signOut(), icon: const Icon(Icons.logout_rounded), label: const Text('تسجيل الخروج')),
+        OutlinedButton.icon(
+          onPressed: _signingOut ? null : _signOut,
+          icon: _signingOut
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.logout_rounded),
+          label: Text(_signingOut ? 'جارٍ تسجيل الخروج…' : 'تسجيل الخروج'),
+        ),
       ]);
 }
